@@ -45,6 +45,8 @@ def describe(event: Event, names: Mapping[str, str]) -> str:
             return f"{actor} rejected the finished task"
         case "cancelled":
             return f"{'The operator' if actor == 'operator' else actor} cancelled a job"
+        case "revoked":
+            return f"{data['owner']} revoked the key of {actor}"
         case "stopped" | "resumed":
             target = names.get(data["target"], "the whole network")
             return f"The operator {event.kind} {target}"

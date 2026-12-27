@@ -1,25 +1,20 @@
 """How agents think: one question in, one validated answer out.
 
-LiveBrain asks Gemini. ReplayBrain returns answers recorded from earlier live runs, so
-anyone can run Viva without an API key. Both check the answer against a schema, because
+LiveBrain (in gemini.py) asks Gemini. ReplayBrain returns answers recorded from earlier live
+runs, so anyone can run Viva without an API key. Both check the answer against a schema, because
 model output is untrusted input.
 """
 
 import hashlib
 import json
 import os
-import time
 from pathlib import Path
 from typing import Protocol
 
-from google import genai
-from google.genai import _interactions_errors as model_errors
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 DEFAULT_MODEL = "gemini-3.8-flash"
 RECORDINGS_DIR = Path(__file__).resolve().parents[2] / "recordings"
-MAX_ATTEMPTS = 4
-TIMEOUT_SECONDS = 90
 
 
 class BrainError(Exception):
@@ -57,75 +52,12 @@ class ReplayBrain:
         return schema.model_validate(json.loads(path.read_text(encoding="utf-8"))["answer"])
 
 
-class LiveBrain:
-    """Asks Gemini. With `record` on, it saves each valid answer so it can be replayed."""
-
-    mode = "live"
-
-    def __init__(
-        self,
-        api_key: str,
-        model: str = DEFAULT_MODEL,
-        folder: Path = RECORDINGS_DIR,
-        record: bool = False,
-    ):
-        self.client = genai.Client(api_key=api_key)
-        self.model = model
-        self.folder = folder
-        self.record = record
-
-    def ask[T: BaseModel](self, role: str, prompt: str, schema: type[T]) -> T:
-        problem = "no attempt made"
-        for attempt in range(MAX_ATTEMPTS):
-            if attempt:
-                time.sleep(2**attempt)
-            try:
-                answer = schema.model_validate_json(self._generate(prompt, schema))
-            except ValidationError as error:
-                problem = f"answer did not match {schema.__name__}: {error.error_count()} errors"
-            except (model_errors.RateLimitError, model_errors.APIConnectionError) as error:
-                problem = type(error).__name__
-            except model_errors.APIStatusError as error:
-                if error.status_code < 500:
-                    raise BrainError(f"Gemini refused the request: {error}") from error
-                problem = f"Gemini server error {error.status_code}"
-            else:
-                if self.record:
-                    self._save(role, prompt, answer)
-                return answer
-        raise BrainError(f"{role}: gave up after {MAX_ATTEMPTS} attempts ({problem})")
-
-    def _generate(self, prompt: str, schema: type[BaseModel]) -> str:
-        interaction = self.client.interactions.create(
-            model=self.model,
-            input=prompt,
-            response_format={
-                "type": "text",
-                "mime_type": "application/json",
-                "schema": schema.model_json_schema(),
-            },
-            store=False,
-            timeout=TIMEOUT_SECONDS,
-        )
-        return interaction.output_text or ""
-
-    def _save(self, role: str, prompt: str, answer: BaseModel) -> None:
-        self.folder.mkdir(exist_ok=True)
-        path = recording_path(self.folder, role, prompt, type(answer))
-        record = {
-            "role": role,
-            "model": self.model,
-            "prompt": prompt,
-            "answer": answer.model_dump(),
-        }
-        path.write_text(
-            json.dumps(record, indent=2, ensure_ascii=False) + "\n", "utf-8", newline="\n"
-        )
-
-
 def make_brain() -> Brain:
     """Live if a key is set, otherwise replay. VIVA_MODE=replay forces replay."""
     key = os.environ.get("GEMINI_API_KEY", "")
     if key and os.environ.get("VIVA_MODE") != "replay":
+        # Loaded only when needed: the SDK is large, and replay mode does not use it.
+        from viva.agents.gemini import LiveBrain
+
         return LiveBrain(key, os.environ.get("VIVA_MODEL") or DEFAULT_MODEL)
     return ReplayBrain()

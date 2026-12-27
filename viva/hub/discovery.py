@@ -55,6 +55,8 @@ def _problem(
     task_id: str | None,
 ) -> str | None:
     """Why this agent cannot be chosen, or None if it can."""
+    if agent.revoked:
+        return "Its owner revoked its key"
     if agent.stopped:
         return "Stopped by a person"
     if Permission.DO_JOBS not in agent.profile.permissions:

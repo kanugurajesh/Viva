@@ -47,6 +47,37 @@ def sample_quiz(number: int, question_count: int = 5) -> tuple[Misconception, Qu
     return mistake, Quiz(title=f"Fractions practice {number + 1}", questions=questions)
 
 
+def messy_class(number: int, students: int = 20) -> list[StudentAnswer]:
+    """A harder class: two competing mistakes with the same sign, and plenty of random slips."""
+    rng = random.Random(f"messy-{number}")
+    pairs = [
+        (Misconception.ADDS_DENOMINATORS, Misconception.SKIPS_COMMON_DENOMINATOR),
+        (Misconception.DIVIDES_WITHOUT_FLIPPING, Misconception.FLIPS_FIRST_FRACTION),
+    ]
+    main, rival = rng.sample(pairs[number % 2], 2)
+    # These sums give a different wrong answer for each mistake, so the two can be told apart.
+    sums = [
+        problem
+        for problem in make_sums(main, 30, rng)
+        if exposes(rival, problem) and wrong_answer(main, problem) != wrong_answer(rival, problem)
+    ][:6]
+    results = []
+    for student in range(1, students + 1):
+        habit = rng.choices([main, rival, None], [0.45, 0.3, 0.25])[0]
+        for problem in sums:
+            given = problem.answer()
+            if habit and rng.random() < 0.8:
+                given = wrong_answer(habit, problem)
+            elif rng.random() < 0.2:
+                given += Fraction(1, problem.bottom1)
+            results.append(
+                StudentAnswer(
+                    student=f"Student {student:02}", expression=str(problem), answer=str(given)
+                )
+            )
+    return results
+
+
 def sample_class(
     number: int, students: int = 12, questions: int = 6
 ) -> tuple[Misconception, list[StudentAnswer]]:

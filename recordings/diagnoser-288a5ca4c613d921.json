@@ -1,0 +1,9 @@
+{
+  "role": "diagnoser",
+  "model": "gemini-3.8-flash",
+  "prompt": "You are a maths teacher looking for the ONE main mistake behind a class's\nwrong answers. These are the possible mistakes:\n\n- adds_denominators: Adds the tops and adds the bottoms, so 1/4 + 2/4 becomes 3/8\n- skips_common_denominator: Adds the tops and keeps the larger bottom without converting, so 1/2 + 1/4 becomes 2/4\n- keeps_denominator_when_multiplying: Multiplies the tops but keeps the first bottom, so 2/5 × 3/5 becomes 6/5\n- divides_without_flipping: Multiplies straight across instead of dividing, so 1/2 ÷ 3/4 becomes 3/8\n- flips_first_fraction: Flips the first fraction instead of the second, so 1/2 ÷ 3/4 becomes 6/4\n\nBelow is every calculation the class was given, with the answers students wrote and how many\nwrote each one. For each possible mistake, work out what a student making it would write, and\nsee which mistake explains the most wrong answers. Ignore one-off slips.\n\n3/5 ÷ 1/4: 5/12 (x10), 3/20 (x5), 12/5 (x4), 13/5 (x1)\n2/3 ÷ 5/9: 5/6 (x10), 6/5 (x5), 10/27 (x4), 23/15 (x1)\n2/3 ÷ 6/8: 9/8 (x9), 1/2 (x5), 8/9 (x4), 11/9 (x2)\n1/2 ÷ 1/3: 2/3 (x9), 3/2 (x7), 1/6 (x4)\n1/2 ÷ 2/3: 4/3 (x8), 3/4 (x6), 1/3 (x5), 5/4 (x1)\n1/4 ÷ 6/8: 3 (x8), 1/3 (x7), 3/16 (x5)\n\nIn the summary, tell the teacher in two or three plain sentences what students are doing wrong\nand quote one real example from the table.\n",
+  "answer": {
+    "misconception": "flips_first_fraction",
+    "summary": "Students are finding the reciprocal of the first fraction instead of the second fraction before multiplying. For instance, when calculating 3/5 ÷ 1/4, they inverted 3/5 to 5/3 and multiplied by 1/4 to get 5/12. Remind the class to keep the first fraction unchanged and only flip the divisor."
+  }
+}

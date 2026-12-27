@@ -1,0 +1,9 @@
+{
+  "role": "diagnoser",
+  "model": "gemini-3.8-flash",
+  "prompt": "You are a maths teacher looking for the ONE main mistake behind a class's\nwrong answers. These are the possible mistakes:\n\n- adds_denominators: Adds the tops and adds the bottoms, so 1/4 + 2/4 becomes 3/8\n- skips_common_denominator: Adds the tops and keeps the larger bottom without converting, so 1/2 + 1/4 becomes 2/4\n- keeps_denominator_when_multiplying: Multiplies the tops but keeps the first bottom, so 2/5 × 3/5 becomes 6/5\n- divides_without_flipping: Multiplies straight across instead of dividing, so 1/2 ÷ 3/4 becomes 3/8\n- flips_first_fraction: Flips the first fraction instead of the second, so 1/2 ÷ 3/4 becomes 6/4\n\nBelow is every calculation the class was given, with the answers students wrote and how many\nwrote each one. For each possible mistake, work out what a student making it would write, and\nsee which mistake explains the most wrong answers. Ignore one-off slips.\n\n2/4 + 2/9: 4/9 (x8), 13/18 (x6), 4/13 (x6)\n1/3 + 4/7: 5/7 (x7), 19/21 (x6), 1/2 (x5), 26/21 (x2)\n2/4 + 3/7: 5/7 (x8), 13/14 (x7), 5/11 (x4), 33/28 (x1)\n3/4 + 4/5: 31/20 (x8), 7/5 (x5), 7/9 (x5), 9/5 (x2)\n1/3 + 5/6: 1 (x8), 7/6 (x6), 2/3 (x6)\n1/2 + 5/7: 6/7 (x7), 2/3 (x6), 17/14 (x5), 12/7 (x2)\n\nIn the summary, tell the teacher in two or three plain sentences what students are doing wrong\nand quote one real example from the table.\n",
+  "answer": {
+    "misconception": "skips_common_denominator",
+    "summary": "Students are adding the numerators together and simply keeping the larger denominator instead of finding a common denominator. For instance, when adding 2/4 and 2/9, eight students simply added 2 + 2 to get 4 and kept the larger denominator 9, writing 4/9. They need to be reminded to convert both fractions to equivalent fractions with a shared denominator before adding."
+  }
+}

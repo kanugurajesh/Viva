@@ -53,6 +53,7 @@ def create_app(net: Network, operator_token: str) -> FastAPI:
             {
                 "agent_id": agent.agent_id,
                 "stopped": agent.stopped,
+                "revoked": agent.revoked,
                 "is_teacher": agent.is_teacher,
                 "score": trust.get(agent.agent_id, Standing()).score,
                 **agent.profile.model_dump(mode="json"),

@@ -92,8 +92,8 @@ def find_partner(net: Network, agent: Agent, message: Message, body: PartnerSear
 
 def hire(net: Network, agent: Agent, message: Message, body: HireRequest) -> dict:
     worker = net.store.agent(body.worker)
-    if worker is None or worker.stopped:
-        raise Refused("unavailable", "That agent does not exist or has been stopped")
+    if worker is None or worker.stopped or worker.revoked:
+        raise Refused("unavailable", "That agent does not exist or can no longer work")
     if body.skill not in worker.profile.skills:
         raise Refused("wrong_skill", f"{worker.profile.name} does not offer '{body.skill}'")
     if body.task_id:
@@ -290,6 +290,8 @@ def _settle_check(net: Network, check_job: Job) -> None:
                 notes.append(f"Question {number} was flagged as off target, but it is fine")
             else:
                 author_faults.append(f"Question {number}: {problem} does not test the mistake")
+        if number in report.unclear:
+            notes.append(f"Question {number} may confuse students. A person should look at it")
 
     for job, faults in ((quiz_job, author_faults), (check_job, checker_faults)):
         net.store.set_job_status(job.job_id, JobStatus.FAILED if faults else JobStatus.PASSED)
@@ -332,13 +334,21 @@ def accept_work(net: Network, agent: Agent, message: Message, body: Verdict) -> 
                 _write_receipt(net, member, passed=True, why="Work accepted", evidence=evidence)
         return {"status": "accepted"}
 
-    faults = seeds.grade(job, job.output)
-    net.store.set_job_status(job.job_id, JobStatus.FAILED if faults else JobStatus.CANCELLED)
-    _log_job(net, "disputed", agent.agent_id, message.why, job, faults=faults)
-    if faults:
-        why = "The referee confirmed faults. " + "; ".join(faults)
-        _write_receipt(net, job, passed=False, why=why, evidence=[job.delivery, acceptance])
-    return {"status": "failed" if faults else "rejected without proof, so no trust was lost"}
+    # The referee marks everyone's work again, in case an author and a checker lied together.
+    team = net.store.jobs_in_task(job.task_id)
+    finished = [m for m in team if m.status in (JobStatus.PASSED, JobStatus.DELIVERED)]
+    faults = {member.job_id: seeds.grade(member, member.output) for member in finished}
+    found = [fault for member_faults in faults.values() for fault in member_faults]
+    _log_job(net, "disputed", agent.agent_id, message.why, job, faults=found)
+    for member in finished:
+        proven = faults[member.job_id]
+        status = JobStatus.FAILED if proven else JobStatus.CANCELLED
+        net.store.set_job_status(member.job_id, status)
+        if proven:
+            why = "The referee confirmed faults. " + "; ".join(proven)
+            evidence = [member.delivery, acceptance]
+            _write_receipt(net, member, passed=False, why=why, evidence=evidence)
+    return {"status": "failed" if found else "rejected without proof, so no trust was lost"}
 
 
 def _write_receipt(net: Network, job: Job, *, passed: bool, why: str, evidence: list) -> None:
@@ -374,7 +384,18 @@ def job_status(net: Network, agent: Agent, message: Message, body: JobRequest) -
     first = net.store.job(job.task_id) if job else None
     if job is None or agent.agent_id not in (job.requester, first.requester):
         raise Refused("not_your_job", "You did not ask for this job")
-    return {"job_id": job.job_id, "status": job.status, "output": job.output}
+    return {
+        "job_id": job.job_id,
+        "status": job.status,
+        "output": job.output,
+        "unclear": _unclear_questions(net, job),
+    }
+
+
+def _unclear_questions(net: Network, job: Job) -> list[int]:
+    """Questions a checker found confusing. An opinion for people to judge, so no trust is lost."""
+    checks = [other for other in net.store.jobs_in_task(job.task_id) if other.checks == job.job_id]
+    return sorted({number for check in checks for number in check.output.get("unclear", [])})
 
 
 def cancel(net: Network, agent: Agent, message: Message, body: JobRequest) -> dict:

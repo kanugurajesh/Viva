@@ -10,7 +10,7 @@ from pathlib import Path
 
 import httpx
 
-from viva.agents.roster import TEACHER, load_keys
+from viva.agents.roster import TEACHER, Member, load_keys
 from viva.client import HubClient
 from viva.hub.store import Event
 
@@ -62,9 +62,9 @@ class Operator:
 class LocalNetwork:
     """Use with `with`. Everything it started is ended on the way out."""
 
-    def __init__(self, home: Path, roles: list[str], surprise_rate: float = 0.25):
+    def __init__(self, home: Path, members: dict[str, Member], surprise_rate: float = 0.25):
         self.home = home
-        self.roles = roles
+        self.members = members
         self.url = f"http://127.0.0.1:{free_port()}"
         self.environment = os.environ | {
             "VIVA_HOME": str(home),
@@ -80,7 +80,7 @@ class LocalNetwork:
         try:
             self._start("hub", "hub")
             self._wait_until("the hub to answer", self._hub_answers)
-            for role in self.roles:
+            for role in self.members:
                 self._start(role, "agent", role)
         except BaseException:
             self.close()
@@ -96,6 +96,12 @@ class LocalNetwork:
         for process in self.processes.values():
             process.wait(timeout=10)
         self.operator.http.close()
+
+    def end(self, role: str) -> None:
+        """Switch one agent's program off, for example because its owner shut it down."""
+        process = self.processes.pop(role)
+        process.terminate()
+        process.wait(timeout=10)
 
     def _start(self, name: str, *command: str) -> None:
         with (self.home / f"{name}.log").open("w", encoding="utf-8") as log:

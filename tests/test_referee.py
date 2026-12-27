@@ -14,7 +14,7 @@ from viva.referee import (
     read_answer,
     wrong_answer,
 )
-from viva.samples import sample_class, sample_quiz
+from viva.samples import messy_class, sample_class, sample_quiz
 
 
 def quiz_of(text, expression="1/4 + 2/4", answer="3/4"):
@@ -100,3 +100,9 @@ def test_samples_are_sound(number):
 
 def test_a_class_with_no_mistakes_has_no_main_mistake():
     assert not is_main_mistake(Misconception.ADDS_DENOMINATORS, [])
+
+
+@pytest.mark.parametrize("number", range(10))
+def test_messy_classes_still_have_one_main_mistake_but_a_close_rival(number):
+    counts = count_mistakes(messy_class(number)).most_common(2)
+    assert counts[0][1] > counts[1][1] > counts[0][1] / 4

@@ -16,6 +16,10 @@ The quiz should expose this mistake: {mistake}.
 In off_target, list the numbers of any questions where a student making that mistake would
 still get the right answer. Leave it empty if there are none.
 
+In unclear, list the numbers of any questions whose story makes no sense, or does not match
+the calculation, so a student could be confused. Plain calculations are fine. Leave it empty
+if there are none.
+
 Questions:
 {questions}
 """
@@ -35,6 +39,8 @@ class Checker(Worker):
         except RefereeError as error:
             raise CannotDo(f"I produced an unreadable answer: {error}") from error
         flagged = f" and flagged {report.off_target} as off target" if report.off_target else ""
+        if report.unclear:
+            flagged += f". Questions {report.unclear} may confuse students"
         return report, f"I solved all {len(report.answers)} questions myself{flagged}"
 
     @staticmethod

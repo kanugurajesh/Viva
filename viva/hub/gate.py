@@ -49,6 +49,8 @@ def check_running(store: Store, sender: str) -> Agent | None:
     if store.network_stopped():
         raise Refused("network_stopped", "A person has stopped the whole network")
     agent = store.agent(sender)
+    if agent and agent.revoked:
+        raise Refused("key_revoked", "This agent's owner revoked its key")
     if agent and agent.stopped:
         raise Refused("agent_stopped", "A person has stopped this agent")
     return agent

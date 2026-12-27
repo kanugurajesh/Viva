@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS agents (
     name_key TEXT UNIQUE NOT NULL,
     signed_profile TEXT NOT NULL,
     stopped INTEGER NOT NULL DEFAULT 0,
-    is_teacher INTEGER NOT NULL DEFAULT 0
+    is_teacher INTEGER NOT NULL DEFAULT 0,
+    revoked INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS jobs (
     job_id TEXT PRIMARY KEY,
@@ -68,6 +69,7 @@ class Agent:
     profile: Profile
     stopped: bool
     is_teacher: bool
+    revoked: bool
 
     @property
     def owner(self) -> str:
@@ -209,6 +211,13 @@ class Store:
         """Returns False if there is no such account."""
         return self._write("UPDATE agents SET is_teacher = 1 WHERE agent_id = ?", agent_id) == 1
 
+    def revoke_agent(self, agent_id: str) -> None:
+        self._write("UPDATE agents SET revoked = 1 WHERE agent_id = ?", agent_id)
+
+    def release_name(self, agent_id: str) -> None:
+        """Let another agent use this one's name."""
+        self._write("UPDATE agents SET name_key = agent_id WHERE agent_id = ?", agent_id)
+
     # Jobs
 
     def add_job(self, job: Job) -> None:
@@ -311,7 +320,13 @@ def to_receipt(data: dict[str, Any]) -> Receipt:
 
 def _to_agent(row: sqlite3.Row) -> Agent:
     signed = SignedProfile.model_validate_json(row["signed_profile"])
-    return Agent(row["agent_id"], signed.profile, bool(row["stopped"]), bool(row["is_teacher"]))
+    return Agent(
+        row["agent_id"],
+        signed.profile,
+        bool(row["stopped"]),
+        bool(row["is_teacher"]),
+        bool(row["revoked"]),
+    )
 
 
 def _to_job(row: sqlite3.Row) -> Job:

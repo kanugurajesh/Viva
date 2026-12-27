@@ -11,16 +11,18 @@ import uvicorn
 from dotenv import load_dotenv
 
 from viva.agents.brain import BrainError, make_brain
-from viva.agents.roster import AGENTS, run_agent
+from viva.agents.roster import run_agent
+from viva.attacks.bad_work import NEEDS as EVERY_AGENT
+from viva.attacks.runner import ATTACKS, run_attack
 from viva.audit import audit
 from viva.client import HubRefused
 from viva.demo import demo, read_results
+from viva.evaluate import evaluate, save_results
 from viva.hub.app import create_app
 from viva.hub.network import Network
 from viva.hub.store import Store, to_receipt
 from viva.launch import LaunchError, Operator, token_in
 from viva.models import Quiz
-from viva.record import record_all
 from viva.trust import Standing, standings
 
 CHECK_PROMPT = (
@@ -52,14 +54,39 @@ def run_hub(args: argparse.Namespace) -> int:
 
 
 def start_agent(args: argparse.Namespace) -> int:
-    run_agent(args.role, hub_url(), home())
+    run_agent(args.role, EVERY_AGENT[args.role], hub_url(), home())
     return 0
 
 
 def run_demo(args: argparse.Namespace) -> int:
     results = read_results(args.results) if args.results else None
-    fresh_home = home() / "runs" / time.strftime("demo-%Y%m%d-%H%M%S")
-    return demo(fresh_home, results, args.class_number)
+    return demo(fresh_home("demo"), results, args.class_number)
+
+
+def fresh_home(label: str) -> Path:
+    """A new folder per run, so earlier runs cannot affect the result."""
+    return home() / "runs" / f"{label}-{time.strftime('%Y%m%d-%H%M%S')}"
+
+
+def attack(args: argparse.Namespace) -> int:
+    names = list(ATTACKS) if args.name == "all" else [args.name]
+    survived = True
+    for name in names:
+        options = {"accounts": args.accounts} if name == "fake-reviews" else {}
+        print(f"Setting up a fresh network for '{name}'...", flush=True)
+        report = run_attack(name, fresh_home(name), **options)
+        report.show()
+        print(f"  Saved to {report.save(home() / 'reports')}\n")
+        survived = survived and report.survived
+    return 0 if survived else 1
+
+
+def run_evaluation(args: argparse.Namespace) -> int:
+    results = evaluate(fresh_home("evaluate"))
+    for result in results:
+        print(result.line())
+    print(f"\nSaved to {save_results(results, home() / 'reports')}")
+    return 0
 
 
 def control(args: argparse.Namespace) -> int:
@@ -104,6 +131,8 @@ def check_model(args: argparse.Namespace) -> int:
 
 
 def record(args: argparse.Namespace) -> int:
+    from viva.record import record_all  # loads the Gemini SDK, which nothing else here needs
+
     return record_all(redo=args.redo)
 
 
@@ -116,11 +145,26 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("--results", type=Path, help="your own CSV: student, expression, answer")
     show.set_defaults(run=run_demo)
 
+    attacks = commands.add_parser("attack", help="run one of the three attacks, or all")
+    attacks.add_argument("name", choices=[*ATTACKS, "all"])
+    attacks.add_argument(
+        "--accounts",
+        type=int,
+        choices=range(2, 51),
+        default=10,
+        metavar="2-50",
+        help="how many fake accounts to use in fake-reviews",
+    )
+    attacks.set_defaults(run=attack)
+
+    evaluation = commands.add_parser("evaluate", help="measure results over many classes")
+    evaluation.set_defaults(run=run_evaluation)
+
     hub = commands.add_parser("hub", help="run only the network hub")
     hub.set_defaults(run=run_hub)
 
     agent = commands.add_parser("agent", help="run one agent")
-    agent.add_argument("role", choices=AGENTS)
+    agent.add_argument("role", choices=EVERY_AGENT)
     agent.set_defaults(run=start_agent)
 
     for name in ("stop", "resume"):

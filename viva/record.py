@@ -13,19 +13,22 @@ from viva.agents.brain import (
     DEFAULT_MODEL,
     RECORDINGS_DIR,
     BrainError,
-    LiveBrain,
     ReplayBrain,
     recording_path,
 )
 from viva.agents.checker import Checker
 from viva.agents.diagnoser import Diagnoser, Findings, Plan
+from viva.agents.gemini import LiveBrain
 from viva.agents.worker import CannotDo
+from viva.attacks import sabotage
+from viva.attacks.common import sound_quiz
 from viva.demo import GOAL
+from viva.evaluate import MESSY_CLASSES
 from viva.hub.seeds import BANK_SIZE, seed_contents
-from viva.models import CheckBrief, Misconception, QuizBrief, Skill
-from viva.samples import sample_class
+from viva.models import CheckBrief, Misconception, Quiz, QuizBrief, Skill, StudentAnswer
+from viva.samples import messy_class, sample_class
 
-PARALLEL_CALLS = 4
+PARALLEL_CALLS = 6
 
 
 class ThriftyBrain:
@@ -59,14 +62,21 @@ def record_all(redo: bool = False) -> int:
     def write_then_check(mistake: Misconception) -> None:
         brief = QuizBrief(misconception=mistake)
         quiz, _ = Author(None, brain).work({"brief": brief.model_dump()})
-        questions = [question.text for question in quiz.questions]
-        check(CheckBrief(misconception=mistake, questions=questions).model_dump())
+        attack_quiz = Quiz.model_validate(sound_quiz(mistake))
+        for version in (
+            quiz,
+            sabotage.one_off_target(quiz, mistake),
+            sabotage.nonsense_stories(quiz, mistake),
+            sabotage.nonsense_stories(attack_quiz, mistake),
+        ):
+            questions = [question.text for question in version.questions]
+            check(CheckBrief(misconception=mistake, questions=questions).model_dump())
 
     def check(brief: dict) -> None:
         Checker(None, brain).work({"brief": brief})
 
-    def diagnose(number: int) -> None:
-        brain.ask("diagnoser", Diagnoser.diagnose_prompt(sample_class(number)[1]), Findings)
+    def diagnose(results: list[StudentAnswer]) -> None:
+        brain.ask("diagnoser", Diagnoser.diagnose_prompt(results), Findings)
 
     def plan(mistake: Misconception) -> None:
         brain.ask("planner", Diagnoser.plan_prompt(GOAL, mistake), Plan)
@@ -75,7 +85,8 @@ def record_all(redo: bool = False) -> int:
     with ThreadPoolExecutor(PARALLEL_CALLS) as pool:
         tasks = [pool.submit(write_then_check, mistake) for mistake in Misconception]
         tasks += [pool.submit(plan, mistake) for mistake in Misconception]
-        tasks += [pool.submit(diagnose, number) for number in range(BANK_SIZE)]
+        tasks += [pool.submit(diagnose, sample_class(n)[1]) for n in range(BANK_SIZE)]
+        tasks += [pool.submit(diagnose, messy_class(n)) for n in range(MESSY_CLASSES)]
         tasks += [
             pool.submit(check, seed_contents(Skill.CHECK_QUIZ, number)[0])
             for number in range(BANK_SIZE)

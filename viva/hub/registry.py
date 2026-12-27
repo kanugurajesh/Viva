@@ -1,8 +1,9 @@
-"""Joining the network."""
+"""Joining the network, and leaving it when a key is stolen."""
 
 from pydantic import ValidationError
 
 from viva.hub.gate import Refused
+from viva.hub.jobs import cancel_jobs_of
 from viva.hub.network import Network
 from viva.identity import id_of, verify
 from viva.models import Message, SignedProfile
@@ -35,8 +36,13 @@ def register(net: Network, message: Message) -> dict:
         )
 
     key = name_key(profile.name)
-    if store.name_holder(key) not in (None, message.sender):
-        raise Refused("name_taken", f"The name '{profile.name}' is too close to an existing agent")
+    holder = store.agent(store.name_holder(key) or "")
+    if holder and holder.agent_id != message.sender:
+        if not (holder.revoked and holder.owner == profile.owner_key):
+            raise Refused(
+                "name_taken", f"The name '{profile.name}' is too close to an existing agent"
+            )
+        store.release_name(holder.agent_id)
 
     current = store.agent(message.sender)
     if current and current.profile.owner_key != profile.owner_key:
@@ -51,3 +57,19 @@ def register(net: Network, message: Message) -> dict:
         "registered", message.sender, message.why, name=profile.name, owner=profile.owner_name
     )
     return {"agent_id": message.sender, "status": "registered"}
+
+
+def revoke(net: Network, message: Message) -> dict:
+    """An owner permanently shuts out a key, for example one that was stolen.
+
+    Only the owner can sign this, so the thief cannot. It works even while the network is
+    stopped. The owner may then register a new key under the same name, starting from zero.
+    """
+    agent = net.store.agent(str(message.body.get("agent_id")))
+    if agent is None or id_of(agent.owner) != message.sender:
+        raise Refused("not_your_agent", "Only an agent's owner can revoke it")
+    if not agent.revoked:
+        net.store.revoke_agent(agent.agent_id)
+        net.store.log("revoked", agent.agent_id, message.why, owner=agent.profile.owner_name)
+        cancel_jobs_of(net, agent.agent_id, "Its owner revoked its key")
+    return {"agent_id": agent.agent_id, "status": "revoked"}

@@ -1,0 +1,16 @@
+{
+  "role": "checker",
+  "model": "gemini-3.8-flash",
+  "prompt": "You check fraction quizzes before they reach students.\n\nSolve every question below yourself, carefully, step by step. Nobody has told you the\nexpected answers. Give each answer as a fraction in lowest terms, such as \"5/6\", or a whole\nnumber, such as \"2\". Give exactly 5 answers, in order.\n\nThe quiz should expose this mistake: Multiplies the tops but keeps the first bottom, so 2/5 × 3/5 becomes 6/5.\nIn off_target, list the numbers of any questions where a student making that mistake would\nstill get the right answer. Leave it empty if there are none.\n\nIn unclear, list the numbers of any questions whose story makes no sense, or does not match\nthe calculation, so a student could be confused. Plain calculations are fine. Leave it empty\nif there are none.\n\nQuestions:\n1. Calculate 3/8 × 3/4 and show your steps.\n2. Work out 1/2 × 4/7.\n3. Work out 1/8 × 2/6.\n4. Work out 1/5 × 4/5.\n5. Work out 1/7 × 2/5.\n",
+  "answer": {
+    "answers": [
+      "9/32",
+      "2/7",
+      "1/24",
+      "4/25",
+      "2/35"
+    ],
+    "off_target": [],
+    "unclear": []
+  }
+}

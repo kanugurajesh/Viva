@@ -1,28 +1,21 @@
 """Agents that follow a script instead of a model, for testing the network itself."""
 
+from viva.attacks.common import right_answers, sound_quiz
 from viva.client import HubClient
-from viva.models import Misconception, Permission, Skill
-from viva.referee import Sum, count_mistakes
-from viva.samples import sample_class, sample_quiz
+from viva.models import Permission, Skill, StudentAnswer
+from viva.referee import count_mistakes
+from viva.samples import sample_class
 
 HIRE, WORK, READ = Permission.HIRE_AGENTS, Permission.DO_JOBS, Permission.READ_CLASS_RESULTS
 
 
-def quiz_for(mistake, count=5):
-    """A sound quiz for any mistake."""
-    number = list(Misconception).index(Misconception(mistake))
-    return sample_quiz(number, count)[1].model_dump()
+quiz_for = sound_quiz
 
 
 def spoil(quiz):
     """The same quiz with one wrong answer."""
     quiz["questions"][1]["answer"] = "99/7"
     return quiz
-
-
-def right_answers(brief):
-    answers = [str(Sum.find(text).answer()) for text in brief["questions"]]
-    return {"answers": answers}
 
 
 def do_job(client: HubClient, job_id=None, change=lambda output: output):
@@ -42,8 +35,6 @@ def do_job(client: HubClient, job_id=None, change=lambda output: output):
 
 
 def diagnose(rows):
-    from viva.models import StudentAnswer
-
     return count_mistakes([StudentAnswer(**row) for row in rows]).most_common(1)[0][0]
 
 

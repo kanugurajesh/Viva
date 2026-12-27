@@ -9,7 +9,7 @@ from pydantic import BaseModel, ValidationError
 from viva.hub import jobs
 from viva.hub.gate import Refused, check_allowed, check_identity, check_running
 from viva.hub.network import Network
-from viva.hub.registry import register
+from viva.hub.registry import register, revoke
 from viva.hub.store import Agent
 from viva.models import Message, Permission
 from viva.trust import Receipt, ReceiptKind
@@ -47,6 +47,8 @@ def perform(net: Network, message: Message) -> dict[str, Any]:
     try:
         with net.store.transaction():
             check_identity(net.store, message)
+            if message.action == "revoke":
+                return revoke(net, message)
             agent = check_running(net.store, message.sender)
             if message.action == "register":
                 return register(net, message)

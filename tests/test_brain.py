@@ -1,8 +1,9 @@
 import pytest
 from google.genai import _interactions_errors as model_errors
 
-from viva.agents import brain as brain_module
-from viva.agents.brain import BrainError, LiveBrain, ReplayBrain
+from viva.agents import gemini
+from viva.agents.brain import BrainError, ReplayBrain
+from viva.agents.gemini import LiveBrain
 from viva.models import Quiz
 
 GOOD = (
@@ -13,7 +14,7 @@ GOOD = (
 
 @pytest.fixture
 def live(tmp_path, monkeypatch):
-    monkeypatch.setattr(brain_module.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(gemini.time, "sleep", lambda seconds: None)
     return LiveBrain("not-a-real-key", folder=tmp_path, record=True)
 
 
@@ -41,7 +42,7 @@ def test_malformed_answer_is_retried(live, monkeypatch):
 
 
 def test_gives_up_instead_of_accepting_bad_output(live, monkeypatch, tmp_path):
-    answer_with(live, monkeypatch, ["{}"] * brain_module.MAX_ATTEMPTS)
+    answer_with(live, monkeypatch, ["{}"] * gemini.MAX_ATTEMPTS)
     with pytest.raises(BrainError, match="gave up"):
         live.ask("author", "write a quiz", Quiz)
     assert list(tmp_path.iterdir()) == []

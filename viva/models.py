@@ -131,3 +131,6 @@ class CheckReport(BaseModel):
     off_target: list[int] = Field(
         default=[], description="Numbers of questions that would not reveal the mistake"
     )
+    unclear: list[int] = Field(
+        default=[], description="Numbers of questions whose story is confusing or makes no sense"
+    )

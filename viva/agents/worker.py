@@ -13,7 +13,6 @@ from viva.models import SignedProfile, Skill
 
 POLL_SECONDS = 0.3
 PAUSE_SECONDS = 2.0
-EXAMS_ON_ARRIVAL = 2
 
 
 class CannotDo(Exception):
@@ -22,6 +21,7 @@ class CannotDo(Exception):
 
 class Worker(ABC):
     skill: Skill
+    exams_on_arrival = 2
 
     def __init__(self, client: HubClient, brain: Brain):
         self.client = client
@@ -31,11 +31,11 @@ class Worker(ABC):
     def work(self, job: dict[str, Any]) -> tuple[BaseModel, str]:
         """Do one job. Returns the output and the reason to put on record."""
 
-    def join(self, profile: SignedProfile, exams: int = EXAMS_ON_ARRIVAL) -> None:
+    def join(self, profile: SignedProfile) -> None:
         """Register, then sit exams to earn a first trust score."""
         if self.client.register(profile)["status"] == "already registered":
             return
-        for _ in range(exams):
+        for _ in range(self.exams_on_arrival):
             self.client.act("request_exam", {"skill": self.skill}, "I want to prove this skill")
             self.do_waiting_jobs()
 

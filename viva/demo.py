@@ -3,12 +3,10 @@
 import csv
 import sys
 import time
-from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
 from viva.agents.roster import AGENTS, Member, load_keys
-from viva.agents.worker import EXAMS_ON_ARRIVAL
 from viva.audit import audit
 from viva.client import HubClient
 from viva.hub.store import JobStatus
@@ -41,11 +39,14 @@ def read_results(path: Path) -> list[StudentAnswer]:
 class Narrator:
     """Prints new log entries as they happen."""
 
-    def __init__(self, network: LocalNetwork):
+    def __init__(self, network: LocalNetwork, quiet: bool = False):
         self.network = network
+        self.quiet = quiet
         self.seen = 0
 
     def catch_up(self) -> None:
+        if self.quiet:
+            return
         events = self.network.operator.events(after=self.seen)
         names = self.network.operator.names() if events else {}
         for event in events:
@@ -60,21 +61,17 @@ class Narrator:
         sys.stdout.flush()
 
 
-def wait_for_team(network: LocalNetwork, narrator: Narrator) -> None:
+def wait_for_team(network: LocalNetwork, narrator: Narrator | None = None) -> None:
     """Wait until every running agent has finished its arrival exams and can be hired."""
+    exams_expected = sum(m.program.exams_on_arrival for m in network.members.values())
     deadline = time.monotonic() + TASK_TIMEOUT_SECONDS
     while time.monotonic() < deadline:
         network.check_alive()
-        narrator.catch_up()
-        exams = Counter(
-            event.actor for event in network.operator.events() if event.kind == "receipt"
-        )
-        ready = [
-            agent
-            for agent in network.operator.agents()
-            if agent["score"] >= HIRING_LINE and exams[agent["agent_id"]] >= EXAMS_ON_ARRIVAL
-        ]
-        if len(ready) >= len(network.roles):
+        if narrator:
+            narrator.catch_up()
+        exams = sum(event.kind == "receipt" for event in network.operator.events())
+        ready = [agent for agent in network.operator.agents() if agent["score"] >= HIRING_LINE]
+        if exams >= exams_expected and len(ready) >= len(network.members):
             return
         time.sleep(0.3)
     raise LaunchError("The agents did not earn enough trust in time. See their logs")
@@ -128,7 +125,7 @@ def demo(home: Path, results: list[StudentAnswer] | None, class_number: int) -> 
     results = results or sample_class(class_number)[1]
     students = len({result.student for result in results})
     print(f"Starting a hub and {len(AGENTS)} agents. Logs and keys: {home}\n")
-    with LocalNetwork(home, list(AGENTS)) as network:
+    with LocalNetwork(home, AGENTS) as network:
         narrator = Narrator(network)
         keys, owner = load_keys(home, "boaster")
         HubClient(network.operator.http, keys).register(BOASTER.join_as(keys, owner))
@@ -144,8 +141,10 @@ def demo(home: Path, results: list[StudentAnswer] | None, class_number: int) -> 
 
         diagnosis, quiz = finished
         print(f"\nWhat the class gets wrong\n  {diagnosis.summary}\n\n{quiz.title}")
+        unclear = teacher.act("job_status", {"job_id": diagnosis.quiz_job})["unclear"]
         for number, question in enumerate(quiz.questions, start=1):
-            print(f"  {number}. {question.text}   [{question.answer}]")
+            flag = "   <- the checker finds this confusing" if number in unclear else ""
+            print(f"  {number}. {question.text}   [{question.answer}]{flag}")
         print("\nTrust, before and after")
         for agent in network.operator.agents():
             if agent["skills"]:

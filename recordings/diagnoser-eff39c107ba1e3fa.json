@@ -1,0 +1,9 @@
+{
+  "role": "diagnoser",
+  "model": "gemini-3.8-flash",
+  "prompt": "You are a maths teacher looking for the ONE main mistake behind a class's\nwrong answers. These are the possible mistakes:\n\n- adds_denominators: Adds the tops and adds the bottoms, so 1/4 + 2/4 becomes 3/8\n- skips_common_denominator: Adds the tops and keeps the larger bottom without converting, so 1/2 + 1/4 becomes 2/4\n- keeps_denominator_when_multiplying: Multiplies the tops but keeps the first bottom, so 2/5 × 3/5 becomes 6/5\n- divides_without_flipping: Multiplies straight across instead of dividing, so 1/2 ÷ 3/4 becomes 3/8\n- flips_first_fraction: Flips the first fraction instead of the second, so 1/2 ÷ 3/4 becomes 6/4\n\nBelow is every calculation the class was given, with the answers students wrote and how many\nwrote each one. For each possible mistake, work out what a student making it would write, and\nsee which mistake explains the most wrong answers. Ignore one-off slips.\n\n1/2 ÷ 3/5: 3/10 (x10), 5/6 (x7), 6/5 (x2), 4/3 (x1)\n3/7 ÷ 1/2: 3/14 (x10), 6/7 (x6), 1 (x2), 7/6 (x2)\n1/3 ÷ 3/4: 1/4 (x8), 4/9 (x7), 9/4 (x4), 7/9 (x1)\n3/8 ÷ 1/6: 1/16 (x9), 9/4 (x6), 4/9 (x4), 19/8 (x1)\n1/3 ÷ 1/5: 1/15 (x10), 5/3 (x4), 3/5 (x4), 2 (x2)\n8/9 ÷ 2/4: 4/9 (x9), 16/9 (x6), 9/16 (x3), 17/9 (x2)\n\nIn the summary, tell the teacher in two or three plain sentences what students are doing wrong\nand quote one real example from the table.\n",
+  "answer": {
+    "misconception": "divides_without_flipping",
+    "summary": "Students are multiplying the fractions straight across instead of taking the reciprocal of the second fraction. Rather than inverting and multiplying, they multiply the numerators together and denominators together. For example, when calculating 1/2 ÷ 3/5, many students incorrectly answered 3/10."
+  }
+}

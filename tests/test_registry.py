@@ -51,3 +51,40 @@ def test_registering_twice_is_harmless(world):
 def test_keys_survive_a_restart(tmp_path):
     path = tmp_path / "agent.key"
     assert KeyPair.load_or_create(path).id == KeyPair.load_or_create(path).id
+
+
+@pytest.fixture
+def owned(world):
+    owner = HubClient(world.http, KeyPair())
+    agent = HubClient(world.http, KeyPair())
+    agent.register(world.profile(agent.keys, owner.keys))
+    return owner, agent
+
+
+def test_only_the_owner_can_revoke_a_key(world, owned):
+    owner, agent = owned
+    body = {"agent_id": agent.keys.id}
+    for outsider in (agent, world.join("Mallory")):
+        with refused("not_your_agent"):
+            outsider.act("revoke", body)
+    owner.act("revoke", body, "The key was stolen")
+    with refused("key_revoked"):
+        agent.act("inbox")
+    with refused("key_revoked"):
+        agent.register(world.profile(agent.keys, owner.keys, version=2))
+
+
+def test_only_the_same_owner_can_reuse_a_revoked_agents_name(world, owned):
+    owner, agent = owned
+    owner.act("revoke", {"agent_id": agent.keys.id})
+    with refused("name_taken"):
+        world.join("Quiz Author")
+    replacement = HubClient(world.http, KeyPair())
+    assert replacement.register(world.profile(replacement.keys, owner.keys))
+    assert replacement.act("inbox") == {"jobs": []}
+
+
+def test_a_key_can_be_revoked_while_the_network_is_stopped(world, owned):
+    owner, agent = owned
+    world.operator("stop")
+    assert owner.act("revoke", {"agent_id": agent.keys.id})["status"] == "revoked"

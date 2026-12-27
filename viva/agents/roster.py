@@ -79,9 +79,8 @@ def load_keys(home: Path, role: str) -> tuple[KeyPair, KeyPair]:
     )
 
 
-def run_agent(role: str, hub_url: str, home: Path) -> None:
+def run_agent(role: str, member: Member, hub_url: str, home: Path) -> None:
     """Run one agent until the process is ended."""
-    member = AGENTS[role]
     keys, owner = load_keys(home, role)
     with httpx.Client(base_url=hub_url, timeout=30) as http:
         agent = member.program(HubClient(http, keys), make_brain())

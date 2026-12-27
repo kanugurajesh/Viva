@@ -237,3 +237,30 @@ def test_a_failed_newcomer_can_recover_through_exams(cast):
     assert cast.score(newcomer) == 0
     pass_exams(newcomer, Skill.WRITE_QUIZ, 2)
     assert cast.score(newcomer) == 30
+
+
+def test_an_author_and_checker_who_lie_together_are_caught_when_the_teacher_objects(cast):
+    task, mistake = cast.start_task()
+    quiz = cast.hire_author(task, mistake)
+    do_job(cast.author, quiz, change=spoil)
+    answers = [question["answer"] for question in spoil(quiz_for(mistake))["questions"]]
+    do_job(cast.checker, cast.hire_checker(task, quiz), change=lambda out: {"answers": answers})
+    assert cast.status(quiz) == "passed", "nobody inside the task objected"
+
+    lead_before = cast.score(cast.lead)
+    cast.finish(task, mistake, quiz, accepted=False)
+    assert cast.score(cast.author) < 30
+    assert cast.score(cast.checker) < 30
+    assert cast.score(cast.lead) == lead_before
+
+
+def test_confusing_questions_are_reported_but_cost_no_trust(cast):
+    task, mistake = cast.start_task()
+    quiz = cast.hire_author(task, mistake)
+    do_job(cast.author, quiz)
+    before = cast.score(cast.author)
+    check = cast.hire_checker(task, quiz)
+    do_job(cast.checker, check, change=lambda output: output | {"unclear": [2]})
+    status = cast.lead.act("job_status", {"job_id": quiz})
+    assert (status["status"], status["unclear"]) == ("passed", [2])
+    assert cast.score(cast.author) == before
