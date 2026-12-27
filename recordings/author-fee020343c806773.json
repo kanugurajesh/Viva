@@ -1,0 +1,35 @@
+{
+  "role": "author",
+  "model": "gemini-3.8-flash",
+  "prompt": "You write fraction practice for 10 to 12 year olds.\n\nThis class makes one particular mistake: Adds the tops and adds the bottoms, so 1/4 + 2/4 becomes 3/8.\n\nWrite 5 questions that a student making this mistake would get WRONG, so that practising\nthem fixes the mistake. Make them different from each other, easier ones first.\n\nRules:\n- Each question is one calculation with two fractions, using the sign +.\n- The question text must show the calculation exactly once, written exactly like the\n  expression, for example \"3/4 + 1/8\". A short everyday story around it is welcome.\n- Do not mention any other fraction in the text, and do not give hints.\n- Use only positive fractions with bottoms from 2 to 12. No mixed numbers.\n- Work out each answer carefully, in lowest terms, for example \"5/6\" or \"2\".\n",
+  "answer": {
+    "title": "Adding Fractions Practice",
+    "questions": [
+      {
+        "text": "Leo painted a birdhouse using two jars of craft paint. Calculate 1/5 + 2/5 to find the total amount of paint used.",
+        "expression": "1/5 + 2/5",
+        "answer": "3/5"
+      },
+      {
+        "text": "Maya walked in the morning and again in the afternoon. Work out 1/4 + 3/4 to find her total distance in miles.",
+        "expression": "1/4 + 3/4",
+        "answer": "1"
+      },
+      {
+        "text": "Sam mixed fruit juice and soda water in a glass. Find the value of 1/3 + 1/6.",
+        "expression": "1/3 + 1/6",
+        "answer": "1/2"
+      },
+      {
+        "text": "Elena spent time reading and practicing the piano. Calculate 1/2 + 1/3.",
+        "expression": "1/2 + 1/3",
+        "answer": "5/6"
+      },
+      {
+        "text": "Noah combined two bags of potting soil for his garden pots. Work out 1/6 + 3/4.",
+        "expression": "1/6 + 3/4",
+        "answer": "11/12"
+      }
+    ]
+  }
+}

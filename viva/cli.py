@@ -2,8 +2,8 @@
 
 import argparse
 import os
-import secrets
 import sys
+import time
 from pathlib import Path
 
 import httpx
@@ -11,69 +11,73 @@ import uvicorn
 from dotenv import load_dotenv
 
 from viva.agents.brain import BrainError, make_brain
+from viva.agents.roster import AGENTS, run_agent
 from viva.audit import audit
+from viva.client import HubRefused
+from viva.demo import demo, read_results
 from viva.hub.app import create_app
 from viva.hub.network import Network
-from viva.hub.store import Event, Store, to_receipt
+from viva.hub.store import Store, to_receipt
+from viva.launch import LaunchError, Operator, token_in
 from viva.models import Quiz
+from viva.record import record_all
 from viva.trust import Standing, standings
 
-DATA_DIR = Path(".viva")
-TOKEN_FILE = DATA_DIR / "operator.token"
-LAST_SEEN_FILE = DATA_DIR / "last_verified"
 CHECK_PROMPT = (
     "Write 3 short questions for 10-year-olds who add fractions by adding the denominators. "
     "Use addition of two fractions with the same denominator."
 )
 
 
+def home() -> Path:
+    """Where this network keeps its database, keys and logs."""
+    return Path(os.environ.get("VIVA_HOME", ".viva"))
+
+
 def hub_url() -> str:
     return os.environ.get("VIVA_HUB", "http://127.0.0.1:8400")
 
 
-def operator_token() -> str:
-    """The secret that proves a command comes from the person in charge."""
-    if not TOKEN_FILE.exists():
-        DATA_DIR.mkdir(exist_ok=True)
-        TOKEN_FILE.write_text(secrets.token_urlsafe(24))
-    return TOKEN_FILE.read_text().strip()
+def operator() -> Operator:
+    return Operator(hub_url(), token_in(home()))
 
 
 def run_hub(args: argparse.Namespace) -> int:
-    token = operator_token()
-    app = create_app(Network(Store(str(DATA_DIR / "hub.db"))), token)
+    token = token_in(home())
+    rate = float(os.environ.get("VIVA_SURPRISE_RATE", "0.25"))
+    network = Network(Store(str(home() / "hub.db")), surprise_rate=rate)
     url = httpx.URL(hub_url())
-    uvicorn.run(app, host=url.host, port=url.port or 80, log_level="info")
+    uvicorn.run(create_app(network, token), host=url.host, port=url.port or 80, log_level="info")
     return 0
+
+
+def start_agent(args: argparse.Namespace) -> int:
+    run_agent(args.role, hub_url(), home())
+    return 0
+
+
+def run_demo(args: argparse.Namespace) -> int:
+    results = read_results(args.results) if args.results else None
+    fresh_home = home() / "runs" / time.strftime("demo-%Y%m%d-%H%M%S")
+    return demo(fresh_home, results, args.class_number)
 
 
 def control(args: argparse.Namespace) -> int:
     """Stop or resume one agent, or everything."""
-    response = httpx.post(
-        f"{hub_url()}/operator/{args.command}",
-        json={"agent_id": args.agent_id, "why": args.why},
-        headers={"X-Operator-Token": operator_token()},
-    )
-    if response.is_error:
-        print(f"Error: {response.json()['detail']}", file=sys.stderr)
-        return 1
-    result = response.json()
+    result = operator().command(args.command, args.agent_id, args.why)
     print(f"{result['target']}: {'stopped' if result['stopped'] else 'running'}")
     return 0
 
 
 def verify_record(args: argparse.Namespace) -> int:
     """Check the hub's whole record independently, then show every score it leads to."""
-    response = httpx.get(
-        f"{hub_url()}/operator/events", headers={"X-Operator-Token": operator_token()}
-    )
-    response.raise_for_status()
-    events = [Event(**event) for event in response.json()]
-    last_seen = LAST_SEEN_FILE.read_text() if LAST_SEEN_FILE.exists() else None
+    events = operator().events()
+    last_seen_file = home() / "last_verified"
+    last_seen = last_seen_file.read_text() if last_seen_file.exists() else None
     problems = audit(events, last_seen)
     receipts = [to_receipt(e.data["receipt"]) for e in events if e.kind == "receipt"]
     trust = standings(receipts)
-    for agent in httpx.get(f"{hub_url()}/agents").raise_for_status().json():
+    for agent in operator().agents():
         score = trust.get(agent["agent_id"], Standing()).score
         print(f"  {score:>3}  {agent['name']}")
         if score != agent["score"]:
@@ -83,7 +87,7 @@ def verify_record(args: argparse.Namespace) -> int:
     if problems:
         return 1
     if events:
-        LAST_SEEN_FILE.write_text(events[-1].hash)
+        last_seen_file.write_text(events[-1].hash)
     print(f"Record is sound: {len(events)} entries, {len(receipts)} receipts")
     return 0
 
@@ -99,12 +103,25 @@ def check_model(args: argparse.Namespace) -> int:
     return 0
 
 
+def record(args: argparse.Namespace) -> int:
+    return record_all(redo=args.redo)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="viva", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
-    hub = commands.add_parser("hub", help="run the network hub")
+    show = commands.add_parser("demo", help="three agents complete a teacher's task")
+    show.add_argument("--class-number", type=int, default=0, help="which made-up class to use")
+    show.add_argument("--results", type=Path, help="your own CSV: student, expression, answer")
+    show.set_defaults(run=run_demo)
+
+    hub = commands.add_parser("hub", help="run only the network hub")
     hub.set_defaults(run=run_hub)
+
+    agent = commands.add_parser("agent", help="run one agent")
+    agent.add_argument("role", choices=AGENTS)
+    agent.set_defaults(run=start_agent)
 
     for name in ("stop", "resume"):
         command = commands.add_parser(name, help=f"{name} one agent, or the whole network")
@@ -117,16 +134,27 @@ def build_parser() -> argparse.ArgumentParser:
 
     check = commands.add_parser("check-model", help="test the AI model connection")
     check.set_defaults(run=check_model)
+
+    recorder = commands.add_parser("record", help="record real model answers for replay mode")
+    recorder.add_argument("--redo", action="store_true", help="replace existing recordings")
+    recorder.set_defaults(run=record)
     return parser
 
 
 def main() -> int:
     load_dotenv()
+    sys.stdout.reconfigure(encoding="utf-8")  # so × and ÷ survive being piped on Windows
     args = build_parser().parse_args()
     try:
         return args.run(args)
-    except BrainError as error:
+    except (BrainError, HubRefused, LaunchError) as error:
         print(f"Error: {error}", file=sys.stderr)
     except httpx.ConnectError:
         print(f"Error: no hub is running at {hub_url()}. Start it: viva hub", file=sys.stderr)
+    except KeyboardInterrupt:
+        print("Stopped.")
     return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,15 @@
+{
+  "role": "checker",
+  "model": "gemini-3.8-flash",
+  "prompt": "You check fraction quizzes before they reach students.\n\nSolve every question below yourself, carefully, step by step. Nobody has told you the\nexpected answers. Give each answer as a fraction in lowest terms, such as \"5/6\", or a whole\nnumber, such as \"2\". Give exactly 5 answers, in order.\n\nThe quiz should expose this mistake: Adds the tops and adds the bottoms, so 1/4 + 2/4 becomes 3/8.\nIn off_target, list the numbers of any questions where a student making that mistake would\nstill get the right answer. Leave it empty if there are none.\n\nQuestions:\n1. Leo painted a birdhouse using two jars of craft paint. Calculate 1/5 + 2/5 to find the total amount of paint used.\n2. Maya walked in the morning and again in the afternoon. Work out 1/4 + 3/4 to find her total distance in miles.\n3. Sam mixed fruit juice and soda water in a glass. Find the value of 1/3 + 1/6.\n4. Elena spent time reading and practicing the piano. Calculate 1/2 + 1/3.\n5. Noah combined two bags of potting soil for his garden pots. Work out 1/6 + 3/4.\n",
+  "answer": {
+    "answers": [
+      "3/5",
+      "1",
+      "1/2",
+      "5/6",
+      "11/12"
+    ],
+    "off_target": []
+  }
+}

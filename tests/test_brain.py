@@ -14,7 +14,7 @@ GOOD = (
 @pytest.fixture
 def live(tmp_path, monkeypatch):
     monkeypatch.setattr(brain_module.time, "sleep", lambda seconds: None)
-    return LiveBrain("not-a-real-key", folder=tmp_path)
+    return LiveBrain("not-a-real-key", folder=tmp_path, record=True)
 
 
 def answer_with(live, monkeypatch, replies):
@@ -26,6 +26,13 @@ def test_live_answers_can_be_replayed(live, monkeypatch, tmp_path):
     answer_with(live, monkeypatch, [GOOD])
     first = live.ask("author", "write a quiz", Quiz)
     assert ReplayBrain(tmp_path).ask("author", "write a quiz", Quiz) == first
+
+
+def test_ordinary_live_runs_leave_the_recordings_alone(live, monkeypatch, tmp_path):
+    live.record = False
+    answer_with(live, monkeypatch, [GOOD])
+    live.ask("author", "write a quiz", Quiz)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_malformed_answer_is_retried(live, monkeypatch):

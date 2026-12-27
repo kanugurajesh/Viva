@@ -58,14 +58,21 @@ class ReplayBrain:
 
 
 class LiveBrain:
-    """Asks Gemini, and records each valid answer so it can be replayed."""
+    """Asks Gemini. With `record` on, it saves each valid answer so it can be replayed."""
 
     mode = "live"
 
-    def __init__(self, api_key: str, model: str = DEFAULT_MODEL, folder: Path = RECORDINGS_DIR):
+    def __init__(
+        self,
+        api_key: str,
+        model: str = DEFAULT_MODEL,
+        folder: Path = RECORDINGS_DIR,
+        record: bool = False,
+    ):
         self.client = genai.Client(api_key=api_key)
         self.model = model
         self.folder = folder
+        self.record = record
 
     def ask[T: BaseModel](self, role: str, prompt: str, schema: type[T]) -> T:
         problem = "no attempt made"
@@ -83,7 +90,8 @@ class LiveBrain:
                     raise BrainError(f"Gemini refused the request: {error}") from error
                 problem = f"Gemini server error {error.status_code}"
             else:
-                self._record(role, prompt, answer)
+                if self.record:
+                    self._save(role, prompt, answer)
                 return answer
         raise BrainError(f"{role}: gave up after {MAX_ATTEMPTS} attempts ({problem})")
 
@@ -101,7 +109,7 @@ class LiveBrain:
         )
         return interaction.output_text or ""
 
-    def _record(self, role: str, prompt: str, answer: BaseModel) -> None:
+    def _save(self, role: str, prompt: str, answer: BaseModel) -> None:
         self.folder.mkdir(exist_ok=True)
         path = recording_path(self.folder, role, prompt, type(answer))
         record = {

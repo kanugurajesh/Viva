@@ -1,0 +1,35 @@
+{
+  "role": "author",
+  "model": "gemini-3.8-flash",
+  "prompt": "You write fraction practice for 10 to 12 year olds.\n\nThis class makes one particular mistake: Multiplies the tops but keeps the first bottom, so 2/5 × 3/5 becomes 6/5.\n\nWrite 5 questions that a student making this mistake would get WRONG, so that practising\nthem fixes the mistake. Make them different from each other, easier ones first.\n\nRules:\n- Each question is one calculation with two fractions, using the sign ×.\n- The question text must show the calculation exactly once, written exactly like the\n  expression, for example \"3/4 × 1/8\". A short everyday story around it is welcome.\n- Do not mention any other fraction in the text, and do not give hints.\n- Use only positive fractions with bottoms from 2 to 12. No mixed numbers.\n- Work out each answer carefully, in lowest terms, for example \"5/6\" or \"2\".\n",
+  "answer": {
+    "title": "Multiplying Fractions Practice",
+    "questions": [
+      {
+        "text": "A garden bed takes up 1/3 × 1/3 of the school yard. What fraction of the yard is that?",
+        "expression": "1/3 × 1/3",
+        "answer": "1/9"
+      },
+      {
+        "text": "Leo uses 1/4 × 3/4 of a poster board for his science project. Find the value in simplest form.",
+        "expression": "1/4 × 3/4",
+        "answer": "3/16"
+      },
+      {
+        "text": "A recipe requires 1/2 × 3/5 of a bottle of milk. Calculate the answer in lowest terms.",
+        "expression": "1/2 × 3/5",
+        "answer": "3/10"
+      },
+      {
+        "text": "Sam completes 2/3 × 3/4 of an obstacle course. What fraction of the course is completed?",
+        "expression": "2/3 × 3/4",
+        "answer": "1/2"
+      },
+      {
+        "text": "A painter mixes 5/8 × 2/3 of a can of blue paint. Work out the fraction of the can used.",
+        "expression": "5/8 × 2/3",
+        "answer": "5/12"
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "role": "diagnoser",
+  "model": "gemini-3.8-flash",
+  "prompt": "You are a maths teacher looking for the ONE main mistake behind a class's\nwrong answers. These are the possible mistakes:\n\n- adds_denominators: Adds the tops and adds the bottoms, so 1/4 + 2/4 becomes 3/8\n- skips_common_denominator: Adds the tops and keeps the larger bottom without converting, so 1/2 + 1/4 becomes 2/4\n- keeps_denominator_when_multiplying: Multiplies the tops but keeps the first bottom, so 2/5 × 3/5 becomes 6/5\n- divides_without_flipping: Multiplies straight across instead of dividing, so 1/2 ÷ 3/4 becomes 3/8\n- flips_first_fraction: Flips the first fraction instead of the second, so 1/2 ÷ 3/4 becomes 6/4\n\nBelow is every calculation the class was given, with the answers students wrote and how many\nwrote each one. For each possible mistake, work out what a student making it would write, and\nsee which mistake explains the most wrong answers. Ignore one-off slips.\n\n5/6 ÷ 7/8: 21/20 (x8), 20/21 (x4)\n1/2 ÷ 1/4: 1/2 (x8), 2 (x4)\n2/3 ÷ 1/9: 1/6 (x6), 6 (x5), 19/3 (x1)\n1/2 ÷ 1/3: 2/3 (x8), 3/2 (x4)\n3/8 ÷ 3/5: 8/5 (x6), 5/8 (x6)\n8/9 ÷ 1/3: 3/8 (x7), 8/3 (x5)\n\nIn the summary, tell the teacher in two or three plain sentences what students are doing wrong\nand quote one real example from the table.\n",
+  "answer": {
+    "misconception": "flips_first_fraction",
+    "summary": "When dividing fractions, students are inverting the first fraction instead of the divisor before multiplying across. For example, when calculating 5/6 ÷ 7/8, eight students flipped 5/6 to 6/5 and multiplied by 7/8 to get 21/20 instead of the correct answer 20/21. Remind the class that the reciprocal must only be taken of the second fraction."
+  }
+}

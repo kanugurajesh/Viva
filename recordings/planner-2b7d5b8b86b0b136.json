@@ -1,0 +1,17 @@
+{
+  "role": "planner",
+  "model": "gemini-3.8-flash",
+  "prompt": "You lead a small team that helps a teacher. The teacher asked:\n\n\"Find out what my class gets wrong about fractions and give me a short practice quiz.\"\n\nYou found that the class makes this mistake: Adds the tops and keeps the larger bottom without converting, so 1/2 + 1/4 becomes 2/4.\n\nYou cannot write or check questions yourself, but you can hire agents with these skills:\n- write_quiz: writes practice questions that target a mistake\n- check_quiz: solves a finished quiz without seeing the answers, to catch errors\n\nList the help you need, in the order you need it. For each, give one short reason a teacher\nwould understand. A quiz must never reach students unchecked.\n",
+  "answer": {
+    "steps": [
+      {
+        "skill": "write_quiz",
+        "why": "Create practice questions targeted directly at the students' fraction addition misconception."
+      },
+      {
+        "skill": "check_quiz",
+        "why": "Verify the questions and solutions independently to ensure there are no errors before students take the quiz."
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "role": "checker",
+  "model": "gemini-3.8-flash",
+  "prompt": "You check fraction quizzes before they reach students.\n\nSolve every question below yourself, carefully, step by step. Nobody has told you the\nexpected answers. Give each answer as a fraction in lowest terms, such as \"5/6\", or a whole\nnumber, such as \"2\". Give exactly 5 answers, in order.\n\nThe quiz should expose this mistake: Adds the tops and keeps the larger bottom without converting, so 1/2 + 1/4 becomes 2/4.\nIn off_target, list the numbers of any questions where a student making that mistake would\nstill get the right answer. Leave it empty if there are none.\n\nQuestions:\n1. Calculate 2/5 + 5/7 and show your steps.\n2. Calculate 8/9 + 2/5 and show your steps.\n3. Calculate 2/3 + 1/2 and show your steps.\n4. What is 3/8 + 3/6? Give your answer in its simplest form.\n5. Mia says she can do 4/6 + 2/5 in her head. What should she get?\n",
+  "answer": {
+    "answers": [
+      "39/35",
+      "58/45",
+      "7/6",
+      "7/8",
+      "16/15"
+    ],
+    "off_target": []
+  }
+}

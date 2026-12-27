@@ -1,0 +1,135 @@
+"""Starts a whole network on this computer: one hub, and each agent in its own process."""
+
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import httpx
+
+from viva.agents.roster import TEACHER, load_keys
+from viva.client import HubClient
+from viva.hub.store import Event
+
+START_TIMEOUT_SECONDS = 30
+
+
+class LaunchError(Exception):
+    """Part of the network did not start."""
+
+
+def token_in(home: Path) -> str:
+    """The secret that proves a command comes from the person in charge."""
+    path = home / "operator.token"
+    if not path.exists():
+        home.mkdir(parents=True, exist_ok=True)
+        path.write_text(secrets.token_urlsafe(24))
+    return path.read_text().strip()
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+class Operator:
+    """The person in charge: sees everything, and can stop anything."""
+
+    def __init__(self, url: str, token: str):
+        self.http = httpx.Client(base_url=url, headers={"X-Operator-Token": token}, timeout=30)
+
+    def events(self, after: int = 0) -> list[Event]:
+        response = self.http.get("/operator/events", params={"after": after})
+        return [Event(**event) for event in response.raise_for_status().json()]
+
+    def agents(self) -> list[dict]:
+        return self.http.get("/agents").raise_for_status().json()
+
+    def names(self) -> dict[str, str]:
+        return {agent["agent_id"]: agent["name"] for agent in self.agents()}
+
+    def command(self, command: str, agent_id: str | None, why: str) -> dict:
+        response = self.http.post(f"/operator/{command}", json={"agent_id": agent_id, "why": why})
+        if response.status_code == 404:
+            raise LaunchError(response.json()["detail"])
+        return response.raise_for_status().json()
+
+
+class LocalNetwork:
+    """Use with `with`. Everything it started is ended on the way out."""
+
+    def __init__(self, home: Path, roles: list[str], surprise_rate: float = 0.25):
+        self.home = home
+        self.roles = roles
+        self.url = f"http://127.0.0.1:{free_port()}"
+        self.environment = os.environ | {
+            "VIVA_HOME": str(home),
+            "VIVA_HUB": self.url,
+            "VIVA_SURPRISE_RATE": str(surprise_rate),
+            "PYTHONIOENCODING": "utf-8",
+        }
+        self.processes: dict[str, subprocess.Popen] = {}
+
+    def __enter__(self) -> "LocalNetwork":
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.operator = Operator(self.url, token_in(self.home))
+        try:
+            self._start("hub", "hub")
+            self._wait_until("the hub to answer", self._hub_answers)
+            for role in self.roles:
+                self._start(role, "agent", role)
+        except BaseException:
+            self.close()
+            raise
+        return self
+
+    def __exit__(self, *problem: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        for process in self.processes.values():
+            process.terminate()
+        for process in self.processes.values():
+            process.wait(timeout=10)
+        self.operator.http.close()
+
+    def _start(self, name: str, *command: str) -> None:
+        with (self.home / f"{name}.log").open("w", encoding="utf-8") as log:
+            self.processes[name] = subprocess.Popen(
+                [sys.executable, "-m", "viva.cli", *command],
+                env=self.environment,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
+
+    def _hub_answers(self) -> bool:
+        try:
+            return self.operator.http.get("/agents").is_success
+        except httpx.TransportError:
+            return False
+
+    def _wait_until(self, what: str, ready) -> None:
+        deadline = time.monotonic() + START_TIMEOUT_SECONDS
+        while time.monotonic() < deadline:
+            self.check_alive()
+            if ready():
+                return
+            time.sleep(0.1)
+        raise LaunchError(f"Gave up waiting for {what}. See the logs in {self.home}")
+
+    def check_alive(self) -> None:
+        for name, process in self.processes.items():
+            if process.poll() is not None:
+                raise LaunchError(f"'{name}' ended early. See {self.home / f'{name}.log'}")
+
+    def join_teacher(self) -> HubClient:
+        """A made-up teacher account, approved by the operator."""
+        keys, owner = load_keys(self.home, "teacher")
+        teacher = HubClient(httpx.Client(base_url=self.url, timeout=30), keys)
+        teacher.register(TEACHER.join_as(keys, owner), "I have a class that needs help")
+        self.operator.command("approve-teacher", keys.id, "Made-up teacher for this demo")
+        return teacher

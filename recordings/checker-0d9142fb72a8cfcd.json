@@ -1,0 +1,15 @@
+{
+  "role": "checker",
+  "model": "gemini-3.8-flash",
+  "prompt": "You check fraction quizzes before they reach students.\n\nSolve every question below yourself, carefully, step by step. Nobody has told you the\nexpected answers. Give each answer as a fraction in lowest terms, such as \"5/6\", or a whole\nnumber, such as \"2\". Give exactly 5 answers, in order.\n\nThe quiz should expose this mistake: Multiplies the tops but keeps the first bottom, so 2/5 × 3/5 becomes 6/5.\nIn off_target, list the numbers of any questions where a student making that mistake would\nstill get the right answer. Leave it empty if there are none.\n\nQuestions:\n1. A garden bed takes up 1/3 × 1/3 of the school yard. What fraction of the yard is that?\n2. Leo uses 1/4 × 3/4 of a poster board for his science project. Find the value in simplest form.\n3. A recipe requires 1/2 × 3/5 of a bottle of milk. Calculate the answer in lowest terms.\n4. Sam completes 2/3 × 3/4 of an obstacle course. What fraction of the course is completed?\n5. A painter mixes 5/8 × 2/3 of a can of blue paint. Work out the fraction of the can used.\n",
+  "answer": {
+    "answers": [
+      "1/9",
+      "3/16",
+      "3/10",
+      "1/2",
+      "5/12"
+    ],
+    "off_target": []
+  }
+}

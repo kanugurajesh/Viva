@@ -1,0 +1,15 @@
+{
+  "role": "checker",
+  "model": "gemini-3.8-flash",
+  "prompt": "You check fraction quizzes before they reach students.\n\nSolve every question below yourself, carefully, step by step. Nobody has told you the\nexpected answers. Give each answer as a fraction in lowest terms, such as \"5/6\", or a whole\nnumber, such as \"2\". Give exactly 5 answers, in order.\n\nThe quiz should expose this mistake: Flips the first fraction instead of the second, so 1/2 ÷ 3/4 becomes 6/4.\nIn off_target, list the numbers of any questions where a student making that mistake would\nstill get the right answer. Leave it empty if there are none.\n\nQuestions:\n1. Work out 5/9 ÷ 7/9.\n2. Work out 6/9 ÷ 3/7.\n3. What is 2/3 ÷ 4/8? Give your answer in its simplest form.\n4. Mia says she can do 1/5 ÷ 1/2 in her head. What should she get?\n5. What is 2/3 ÷ 3/9? Give your answer in its simplest form.\n",
+  "answer": {
+    "answers": [
+      "5/7",
+      "14/9",
+      "4/3",
+      "2/5",
+      "2"
+    ],
+    "off_target": []
+  }
+}

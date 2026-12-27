@@ -296,7 +296,10 @@ def _settle_check(net: Network, check_job: Job) -> None:
         if faults:
             why = "The referee confirmed faults. " + "; ".join(faults)
             _write_receipt(net, job, passed=False, why=why, evidence=evidence)
-    outcome = "The quiz failed its check" if author_faults else "The quiz passed its check"
+    if author_faults or checker_faults:
+        outcome = "The referee settled it. " + "; ".join(author_faults + checker_faults)
+    else:
+        outcome = "The author and the blind checker agree on every answer"
     _log_job(
         net,
         "checked",
@@ -366,10 +369,10 @@ def _write_receipt(net: Network, job: Job, *, passed: bool, why: str, evidence: 
 
 
 def job_status(net: Network, agent: Agent, message: Message, body: JobRequest) -> dict:
-    """For whoever asked for the job, or leads its task."""
+    """For whoever asked for the job, and whoever asked for the task it belongs to."""
     job = net.store.job(body.job_id)
-    lead = net.store.job(job.task_id).worker if job else None
-    if job is None or agent.agent_id not in (job.requester, lead):
+    first = net.store.job(job.task_id) if job else None
+    if job is None or agent.agent_id not in (job.requester, first.requester):
         raise Refused("not_your_job", "You did not ask for this job")
     return {"job_id": job.job_id, "status": job.status, "output": job.output}
 
@@ -379,6 +382,15 @@ def cancel(net: Network, agent: Agent, message: Message, body: JobRequest) -> di
     job = net.store.job(body.job_id)
     if job is None or job.requester != agent.agent_id:
         raise Refused("not_your_job", "You did not ask for this job")
+    cancel_job(net, job, agent.agent_id, message.why)
+    return {"status": "cancelled"}
+
+
+def give_up(net: Network, agent: Agent, message: Message, body: JobRequest) -> dict:
+    """A worker admits it cannot do a job. Honesty is free, unlike handing in bad work."""
+    job = net.store.job(body.job_id)
+    if job is None or job.worker != agent.agent_id or job.status not in OPEN:
+        raise Refused("not_your_job", "You have no such open job")
     cancel_job(net, job, agent.agent_id, message.why)
     return {"status": "cancelled"}
 

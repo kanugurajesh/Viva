@@ -32,6 +32,7 @@ ACTIONS: dict[str, Action] = {
     "inbox": Action(Permission.DO_JOBS, jobs.Nothing, jobs.inbox),
     "accept": Action(Permission.DO_JOBS, jobs.JobRequest, jobs.accept),
     "deliver": Action(Permission.DO_JOBS, jobs.Delivery, jobs.deliver),
+    "give_up": Action(Permission.DO_JOBS, jobs.JobRequest, jobs.give_up),
     "read_class_results": Action(
         Permission.READ_CLASS_RESULTS, jobs.JobRequest, jobs.read_class_results
     ),
