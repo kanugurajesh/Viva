@@ -162,7 +162,8 @@ def verify_record(args: argparse.Namespace) -> int:
 def check_model(args: argparse.Namespace) -> int:
     """Ask the model for one small quiz, to prove the connection works."""
     brain = make_brain()
-    print(f"Mode: {brain.mode}")
+    if brain.mode != "live":
+        raise BrainError("No key is in use, so the agents give recorded answers. See the README")
     quiz = brain.ask("check", CHECK_PROMPT, Quiz)
     print(quiz.title)
     for question in quiz.questions:
