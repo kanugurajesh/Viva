@@ -74,6 +74,7 @@ class Studio:
             "hiring_line": HIRING_LINE,
             "network_stopped": stopped,
             "agents": agents,
+            "team_ready": _team_ready(agents),
             "task": self.task(events, stopped),
             "attack": {"running": self.running_attack, "problem": self.attack_problem},
         }
@@ -183,6 +184,12 @@ def _ending(event: Event) -> str:
         "You rejected the work. The referee marked everyone's part again and found no faults, "
         "so nobody lost trust."
     )
+
+
+def _team_ready(agents: list[dict[str, Any]]) -> bool:
+    """Has somebody earned enough trust to be hired for each part of the work?"""
+    hireable = [agent for agent in agents if agent["score"] >= HIRING_LINE]
+    return {skill for agent in hireable for skill in agent["skills"]} >= set(Skill)
 
 
 def _team_order(agent: dict[str, Any]) -> tuple[bool, int, str]:

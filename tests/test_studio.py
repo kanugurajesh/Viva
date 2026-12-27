@@ -39,7 +39,8 @@ def app(tmp_path_factory):
 @pytest.fixture(scope="module")
 def page(app):
     with TestClient(app, headers={"X-Viva-Token": TOKEN}) as client:
-        wait_for(lambda: sum(a["score"] >= 30 for a in state(client)["agents"]) == len(AGENTS))
+        assert not state(client)["team_ready"]  # newcomers have to prove themselves first
+        wait_for(lambda: state(client)["team_ready"])
         yield client
 
 

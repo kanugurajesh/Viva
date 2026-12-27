@@ -34,8 +34,8 @@ export function notebooks({ agents, hiring_line: line, network_stopped: allStopp
           row("Owner", agent.owner_name),
           row("Good at", agent.skills.map((skill) => SKILLS[skill]).join(", ")),
           row("Allowed to", agent.permissions.map((permission) => PERMISSIONS[permission]).join(", ")),
-          row("Says", agent.description),
         ),
+        h("p", { class: "says" }, agent.description),
       ),
       h("div", { class: "notebook-foot" }, h("p", { class: "standing" }, standing(agent, line, allStopped)), control(agent, act)),
     );
