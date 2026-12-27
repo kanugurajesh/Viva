@@ -1,0 +1,10 @@
+# Secrets and private keys: never commit these
+.env
+.viva/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
