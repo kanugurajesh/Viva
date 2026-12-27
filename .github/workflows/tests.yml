@@ -1,0 +1,22 @@
+name: tests
+
+on: push
+
+jobs:
+  from-a-clean-copy:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+      # No API key here, so these use the recorded answers, as a judge without a key would.
+      - run: uv run viva demo
+      - run: uv run viva attack all

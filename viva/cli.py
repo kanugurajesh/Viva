@@ -23,7 +23,7 @@ from viva.hub.app import create_app
 from viva.hub.network import Network
 from viva.hub.store import Store, to_receipt
 from viva.launch import LaunchError, LocalNetwork, Operator, token_in
-from viva.models import Quiz
+from viva.models import Quiz, StudentAnswer
 from viva.studio import Studio, create_studio
 from viva.teacher import BadResults, read_results
 from viva.trust import Standing, standings
@@ -88,8 +88,17 @@ def start_agent(args: argparse.Namespace) -> int:
 
 
 def run_demo(args: argparse.Namespace) -> int:
-    results = read_results(args.results.read_text(encoding="utf-8")) if args.results else None
+    results = own_results(args.results) if args.results else None
     return demo(fresh_home("demo"), results, args.class_number)
+
+
+def own_results(path: Path) -> list[StudentAnswer]:
+    if make_brain().mode != "live":
+        raise BadResults("Your own class needs a Gemini key: no answers are recorded for it")
+    try:
+        return read_results(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as error:
+        raise BadResults(f"Cannot read {path}. Save it as a CSV file in UTF-8") from error
 
 
 def fresh_home(label: str) -> Path:

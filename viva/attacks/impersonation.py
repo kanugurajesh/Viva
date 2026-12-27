@@ -126,8 +126,8 @@ def _steal_the_key(
     try:
         thief.act("inbox")
         ended = "Revoking did NOT stop the thief"
-    except HubRefused as refusal:
-        ended = f"Once the owner revoked the key, the thief was refused ({refusal.code})"
+    except HubRefused:
+        ended = "Once the owner revoked the key, the thief was refused"
     report.notes.append(
         f"{ended}. The real agent must start again from 0 with a new key, so a stolen key does "
         "real harm. We cannot tell a thief from the owner until someone notices."
