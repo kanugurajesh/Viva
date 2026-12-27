@@ -3,7 +3,7 @@
 from pydantic import ValidationError
 
 from viva.hub.gate import Refused
-from viva.hub.store import Store
+from viva.hub.network import Network
 from viva.identity import id_of, verify
 from viva.models import Message, SignedProfile
 
@@ -15,8 +15,9 @@ def name_key(name: str) -> str:
     return name.lower().translate(LOOKALIKES)
 
 
-def register(store: Store, message: Message) -> dict:
+def register(net: Network, message: Message) -> dict:
     """Add an agent, or update its profile. The gate has already checked the message."""
+    store = net.store
     try:
         signed = SignedProfile.model_validate(message.body)
     except ValidationError as error:

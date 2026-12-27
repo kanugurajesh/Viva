@@ -35,7 +35,7 @@ class Profile(BaseModel):
     # Plain ASCII only: look-alike letters from other alphabets are a classic disguise.
     name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 -]{1,38}$")
     description: str = Field(max_length=300)
-    skills: list[Skill] = Field(min_length=1)
+    skills: list[Skill] = Field(description="Empty for people who only post tasks")
     permissions: list[Permission]
     owner_name: str = Field(min_length=1, max_length=60)
     owner_key: str = HexKey
@@ -70,6 +70,16 @@ class Message(BaseModel):
         return self.model_dump(mode="json", exclude={"signature"})
 
 
+class Misconception(StrEnum):
+    """Mistakes a class can make. `referee.py` defines the wrong method behind each one."""
+
+    ADDS_DENOMINATORS = "adds_denominators"
+    SKIPS_COMMON_DENOMINATOR = "skips_common_denominator"
+    KEEPS_DENOMINATOR_WHEN_MULTIPLYING = "keeps_denominator_when_multiplying"
+    DIVIDES_WITHOUT_FLIPPING = "divides_without_flipping"
+    FLIPS_FIRST_FRACTION = "flips_first_fraction"
+
+
 class Question(BaseModel):
     """One quiz question. `expression` lets the referee recompute the answer exactly."""
 
@@ -80,4 +90,44 @@ class Question(BaseModel):
 
 class Quiz(BaseModel):
     title: str
-    questions: list[Question] = Field(min_length=1)
+    questions: list[Question] = Field(min_length=1, max_length=20)
+
+
+class StudentAnswer(BaseModel):
+    student: str
+    expression: str
+    answer: str
+
+
+# What each kind of job asks for (its brief) and what it must hand in (its output)
+
+
+class DiagnoseBrief(BaseModel):
+    goal: str = Field(max_length=300)
+    question_count: int = Field(default=5, ge=1, le=20)
+    wants_quiz: bool = True
+
+
+class Diagnosis(BaseModel):
+    misconception: Misconception
+    summary: str = Field(max_length=600)
+    quiz_job: str | None = None
+
+
+class QuizBrief(BaseModel):
+    misconception: Misconception
+    question_count: int = Field(default=5, ge=1, le=20)
+
+
+class CheckBrief(BaseModel):
+    """Written by the hub. The author's answers are left out, so the check is blind."""
+
+    misconception: Misconception
+    questions: list[str]
+
+
+class CheckReport(BaseModel):
+    answers: list[str] = Field(description="The checker's own answer to each question")
+    off_target: list[int] = Field(
+        default=[], description="Numbers of questions that would not reveal the mistake"
+    )

@@ -1,6 +1,6 @@
 import pytest
 
-from viva.hub.store import Store
+from viva.hub.store import Store, first_broken
 
 
 @pytest.fixture
@@ -12,7 +12,7 @@ def store():
 
 
 def test_untouched_log_is_intact(store):
-    assert store.first_broken_event() is None
+    assert first_broken(store.events()) is None
 
 
 @pytest.mark.parametrize(
@@ -26,7 +26,7 @@ def test_untouched_log_is_intact(store):
 )
 def test_editing_or_removing_an_entry_is_detected(store, tampering, broken_at):
     store._db.execute(tampering)
-    assert store.first_broken_event() == broken_at
+    assert first_broken(store.events()) == broken_at
 
 
 def test_failed_transaction_leaves_nothing_behind(store):

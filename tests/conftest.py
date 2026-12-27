@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from viva.client import HubClient, signed_profile
 from viva.hub.app import create_app
+from viva.hub.network import Network
 from viva.hub.store import Store
 from viva.identity import KeyPair
 from viva.models import Permission, Skill
@@ -15,7 +16,8 @@ class World:
 
     def __init__(self, store: Store | None = None):
         self.store = store or Store()
-        self.http = TestClient(create_app(self.store, operator_token="test-token"))
+        self.net = Network(self.store, surprise_rate=0)
+        self.http = TestClient(create_app(self.net, operator_token="test-token"))
 
     def profile(self, keys, owner=None, name="Quiz Author", **changes):
         fields = {
@@ -41,4 +43,6 @@ class World:
 
 @pytest.fixture
 def world():
-    return World()
+    world = World()
+    with world.http:  # one event loop for the whole test, which is much faster
+        yield world

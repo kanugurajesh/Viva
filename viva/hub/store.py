@@ -11,18 +11,34 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
+from enum import StrEnum
 from typing import Any
 
 from viva.identity import canonical
-from viva.models import Profile, SignedProfile
+from viva.models import Profile, SignedProfile, Skill
+from viva.trust import Receipt, ReceiptKind
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agents (
     agent_id TEXT PRIMARY KEY,
     name_key TEXT UNIQUE NOT NULL,
     signed_profile TEXT NOT NULL,
-    stopped INTEGER NOT NULL DEFAULT 0
+    stopped INTEGER NOT NULL DEFAULT 0,
+    is_teacher INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS jobs (
+    job_id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    skill TEXT NOT NULL,
+    requester TEXT,
+    worker TEXT NOT NULL,
+    brief TEXT NOT NULL,
+    student_results TEXT NOT NULL,
+    checks TEXT,
+    status TEXT NOT NULL,
+    delivery TEXT
 );
 CREATE TABLE IF NOT EXISTS nonces (
     sender TEXT, nonce TEXT, sent_at INTEGER NOT NULL, PRIMARY KEY (sender, nonce)
@@ -51,6 +67,49 @@ class Agent:
     agent_id: str
     profile: Profile
     stopped: bool
+    is_teacher: bool
+
+    @property
+    def owner(self) -> str:
+        return self.profile.owner_key
+
+
+class JobStatus(StrEnum):
+    OFFERED = "offered"
+    WORKING = "working"
+    DELIVERED = "delivered"  # waiting to be checked or accepted
+    PASSED = "passed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+OPEN = (JobStatus.OFFERED, JobStatus.WORKING)
+
+
+@dataclass(frozen=True)
+class Job:
+    """One piece of work. A task is a first job plus any jobs hired under it."""
+
+    job_id: str
+    task_id: str
+    kind: ReceiptKind
+    skill: Skill
+    requester: str | None
+    worker: str
+    brief: dict[str, Any]
+    student_results: list[dict[str, str]] = field(default_factory=list)
+    checks: str | None = None
+    status: JobStatus = JobStatus.OFFERED
+    delivery: dict[str, Any] | None = None
+
+    @property
+    def output(self) -> dict[str, Any]:
+        """What the worker handed in, taken from its signed message."""
+        return self.delivery["body"]["output"] if self.delivery else {}
+
+    @property
+    def is_first(self) -> bool:
+        return self.job_id == self.task_id
 
 
 @dataclass(frozen=True)
@@ -62,9 +121,23 @@ class Event:
     why: str
     data: dict[str, Any]
     previous_hash: str
+    hash: str = ""
 
     def digest(self) -> str:
-        return hashlib.sha256(canonical(asdict(self))).hexdigest()
+        contents = asdict(self)
+        del contents["hash"]
+        return hashlib.sha256(canonical(contents)).hexdigest()
+
+
+def first_broken(events: list[Event]) -> int | None:
+    """Position of the first entry that was edited, or that follows a removed one."""
+    previous = FIRST_HASH
+    for position, event in enumerate(events, start=1):
+        intact = event.digest() == event.hash and event.previous_hash == previous
+        if event.seq != position or not intact:
+            return position
+        previous = event.hash
+    return None
 
 
 class Store:
@@ -132,6 +205,59 @@ class Store:
         sql = "UPDATE agents SET stopped = ? WHERE agent_id = ?"
         return self._write(sql, int(stopped), agent_id) == 1
 
+    def set_teacher(self, agent_id: str) -> bool:
+        """Returns False if there is no such account."""
+        return self._write("UPDATE agents SET is_teacher = 1 WHERE agent_id = ?", agent_id) == 1
+
+    # Jobs
+
+    def add_job(self, job: Job) -> None:
+        self._write(
+            "INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+            job.job_id,
+            job.task_id,
+            job.kind,
+            job.skill,
+            job.requester,
+            job.worker,
+            json.dumps(job.brief),
+            json.dumps(job.student_results),
+            job.checks,
+            job.status,
+        )
+
+    def job(self, job_id: str) -> Job | None:
+        rows = self._rows("SELECT * FROM jobs WHERE job_id = ?", job_id)
+        return _to_job(rows[0]) if rows else None
+
+    def jobs_in_task(self, task_id: str) -> list[Job]:
+        rows = self._rows("SELECT * FROM jobs WHERE task_id = ? ORDER BY rowid", task_id)
+        return [_to_job(row) for row in rows]
+
+    def jobs_of(self, worker: str) -> list[Job]:
+        rows = self._rows("SELECT * FROM jobs WHERE worker = ? ORDER BY rowid", worker)
+        return [_to_job(row) for row in rows]
+
+    def set_job_status(self, job_id: str, status: JobStatus) -> None:
+        self._write("UPDATE jobs SET status = ? WHERE job_id = ?", status, job_id)
+
+    def save_delivery(self, job_id: str, delivery: dict[str, Any]) -> None:
+        sql = "UPDATE jobs SET status = ?, delivery = ? WHERE job_id = ?"
+        self._write(sql, JobStatus.DELIVERED, json.dumps(delivery), job_id)
+
+    # Receipts live in the event log, so they share its protection against tampering
+
+    def add_receipt(
+        self, receipt: Receipt, why: str, evidence: list[dict[str, Any]], **data: Any
+    ) -> None:
+        """`evidence` holds the signed messages that prove what happened."""
+        fields = {"receipt": asdict(receipt), "evidence": evidence} | data
+        self.log("receipt", receipt.worker, why, **fields)
+
+    def receipts(self) -> list[Receipt]:
+        rows = self._rows("SELECT data FROM events WHERE kind = 'receipt' ORDER BY seq")
+        return [to_receipt(json.loads(row["data"])["receipt"]) for row in rows]
+
     # The whole network
 
     def network_stopped(self) -> bool:
@@ -159,6 +285,7 @@ class Store:
             last = self._rows("SELECT seq, hash FROM events ORDER BY seq DESC LIMIT 1")
             seq, previous = (last[0]["seq"] + 1, last[0]["hash"]) if last else (1, FIRST_HASH)
             event = Event(seq, self.clock(), kind, actor, why, data, previous)
+            event = replace(event, hash=event.digest())
             self._write(
                 "INSERT INTO events VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 event.seq,
@@ -168,7 +295,7 @@ class Store:
                 event.why,
                 canonical(event.data).decode(),
                 event.previous_hash,
-                event.digest(),
+                event.hash,
             )
             return event
 
@@ -176,21 +303,31 @@ class Store:
         rows = self._rows("SELECT * FROM events WHERE seq > ? ORDER BY seq", after)
         return [_to_event(row) for row in rows]
 
-    def first_broken_event(self) -> int | None:
-        """Position of the first entry that was edited, or that follows a removed one."""
-        previous = FIRST_HASH
-        for position, row in enumerate(self._rows("SELECT * FROM events ORDER BY seq"), start=1):
-            event = _to_event(row)
-            intact = event.digest() == row["hash"] and event.previous_hash == previous
-            if event.seq != position or not intact:
-                return position
-            previous = row["hash"]
-        return None
+
+def to_receipt(data: dict[str, Any]) -> Receipt:
+    skill = Skill(data["skill"]) if data["skill"] else None
+    return Receipt(**data | {"kind": ReceiptKind(data["kind"]), "skill": skill})
 
 
 def _to_agent(row: sqlite3.Row) -> Agent:
     signed = SignedProfile.model_validate_json(row["signed_profile"])
-    return Agent(row["agent_id"], signed.profile, bool(row["stopped"]))
+    return Agent(row["agent_id"], signed.profile, bool(row["stopped"]), bool(row["is_teacher"]))
+
+
+def _to_job(row: sqlite3.Row) -> Job:
+    return Job(
+        job_id=row["job_id"],
+        task_id=row["task_id"],
+        kind=ReceiptKind(row["kind"]),
+        skill=Skill(row["skill"]),
+        requester=row["requester"],
+        worker=row["worker"],
+        brief=json.loads(row["brief"]),
+        student_results=json.loads(row["student_results"]),
+        checks=row["checks"],
+        status=JobStatus(row["status"]),
+        delivery=json.loads(row["delivery"]) if row["delivery"] else None,
+    )
 
 
 def _to_event(row: sqlite3.Row) -> Event:
@@ -202,4 +339,5 @@ def _to_event(row: sqlite3.Row) -> Event:
         why=row["why"],
         data=json.loads(row["data"]),
         previous_hash=row["previous_hash"],
+        hash=row["hash"],
     )

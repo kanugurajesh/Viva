@@ -1,0 +1,412 @@
+"""The life of a job: hire, accept, deliver, check, settle.
+
+A task is a first job plus the jobs hired under it. Nobody earns credit for a pass until the
+person who asked for the task accepts the result. Proven failures count straight away.
+"""
+
+from typing import Any
+
+from pydantic import BaseModel, Field, ValidationError
+
+from viva.hub import seeds
+from viva.hub.discovery import find_partners, owner_of
+from viva.hub.gate import Refused
+from viva.hub.network import Network
+from viva.hub.store import OPEN, Agent, Job, JobStatus
+from viva.models import (
+    CheckBrief,
+    CheckReport,
+    DiagnoseBrief,
+    Diagnosis,
+    Message,
+    Quiz,
+    QuizBrief,
+    Skill,
+    StudentAnswer,
+)
+from viva.referee import RefereeError, Sum, exposes, layout_problems, read_answer
+from viva.trust import Receipt, ReceiptKind
+
+
+class PartnerSearch(BaseModel):
+    skill: Skill
+    task_id: str | None = None
+
+
+class HireRequest(BaseModel):
+    worker: str
+    skill: Skill
+    task_id: str | None = Field(default=None, description="Set when hiring inside a task")
+    brief: dict[str, Any] = {}
+    student_results: list[StudentAnswer] = Field(default=[], max_length=1000)
+    checks: str | None = Field(default=None, description="The quiz job to check")
+
+
+class JobRequest(BaseModel):
+    job_id: str
+
+
+class ExamRequest(BaseModel):
+    skill: Skill
+
+
+class Delivery(BaseModel):
+    job_id: str
+    output: dict[str, Any]
+
+
+class Verdict(BaseModel):
+    job_id: str
+    accepted: bool
+
+
+class Nothing(BaseModel):
+    pass
+
+
+# Finding and hiring
+
+
+def find_partner(net: Network, agent: Agent, message: Message, body: PartnerSearch) -> dict:
+    found = find_partners(net, agent, body.skill, body.task_id)
+    ranking = [
+        {
+            "agent_id": candidate.agent_id,
+            "name": candidate.name,
+            "score": candidate.score,
+            "eligible": candidate.eligible,
+            "reason": candidate.reason,
+        }
+        for candidate in found
+    ]
+    net.store.log(
+        "searched",
+        agent.agent_id,
+        message.why,
+        skill=body.skill,
+        task_id=body.task_id,
+        ranking=ranking,
+    )
+    return {"candidates": ranking}
+
+
+def hire(net: Network, agent: Agent, message: Message, body: HireRequest) -> dict:
+    worker = net.store.agent(body.worker)
+    if worker is None or worker.stopped:
+        raise Refused("unavailable", "That agent does not exist or has been stopped")
+    if body.skill not in worker.profile.skills:
+        raise Refused("wrong_skill", f"{worker.profile.name} does not offer '{body.skill}'")
+    if body.task_id:
+        _require_place_in_task(net, agent, body.task_id)
+
+    job_id = seeds.new_job_id()
+    brief = _make_brief(net, agent, worker, body)
+    job = Job(
+        job_id=job_id,
+        task_id=body.task_id or job_id,
+        kind=ReceiptKind.JOB,
+        skill=body.skill,
+        requester=agent.agent_id,
+        worker=worker.agent_id,
+        brief=brief.model_dump(mode="json"),
+        student_results=[result.model_dump() for result in body.student_results],
+        checks=body.checks,
+    )
+    net.store.add_job(job)
+    _log_job(net, "hired", agent.agent_id, message.why, job, worker=worker.agent_id)
+    if net.rng.random() < net.surprise_rate:
+        _issue_seed(net, worker.agent_id, body.skill, ReceiptKind.SEED)
+    return {"job_id": job_id, "task_id": job.task_id}
+
+
+def _require_place_in_task(net: Network, agent: Agent, task_id: str) -> None:
+    first = net.store.job(task_id)
+    if first is None or agent.agent_id not in (first.requester, first.worker):
+        raise Refused("not_your_task", "Only the people running a task can hire for it")
+    if first.status in (JobStatus.PASSED, JobStatus.FAILED, JobStatus.CANCELLED):
+        raise Refused("task_closed", "This task is already finished")
+
+
+def _make_brief(net: Network, agent: Agent, worker: Agent, body: HireRequest) -> BaseModel:
+    if body.skill is not Skill.CHECK_QUIZ:
+        shape = DiagnoseBrief if body.skill is Skill.DIAGNOSE_CLASS else QuizBrief
+        return _read(shape, body.brief, "bad_brief")
+
+    quiz_job = net.store.job(body.checks or "")
+    if quiz_job is None or quiz_job.skill is not Skill.WRITE_QUIZ:
+        raise Refused("nothing_to_check", "Name the quiz job to check")
+    if quiz_job.task_id != body.task_id or quiz_job.status is not JobStatus.DELIVERED:
+        raise Refused("nothing_to_check", "That quiz is not waiting for a check in this task")
+    if len({agent.owner, worker.owner, owner_of(net, quiz_job.worker)}) < 3:
+        raise Refused(
+            "conflict_of_interest", "Hirer, author and checker need three different owners"
+        )
+    quiz = Quiz.model_validate(quiz_job.output)
+    return CheckBrief(
+        misconception=quiz_job.brief["misconception"],
+        questions=[question.text for question in quiz.questions],
+    )
+
+
+# Seed tasks
+
+
+def request_exam(net: Network, agent: Agent, message: Message, body: ExamRequest) -> dict:
+    """A newcomer asks to be tested, to earn its first trust."""
+    if body.skill not in agent.profile.skills:
+        raise Refused("wrong_skill", f"Your profile does not list '{body.skill}'")
+    waiting = [
+        job
+        for job in net.store.jobs_of(agent.agent_id)
+        if job.kind is ReceiptKind.EXAM and job.status in OPEN
+    ]
+    if waiting:
+        raise Refused("exam_waiting", "Finish your current exam first")
+    job = _issue_seed(net, agent.agent_id, body.skill, ReceiptKind.EXAM, message.why)
+    return {"job_id": job.job_id}
+
+
+def _issue_seed(
+    net: Network, worker: str, skill: Skill, kind: ReceiptKind, why: str = "Hidden quality check"
+) -> Job:
+    job = seeds.make_seed(net, worker, skill, kind)
+    net.store.add_job(job)
+    _log_job(net, "tested", "network", why, job, worker=worker, test=kind)
+    return job
+
+
+# Doing the work
+
+
+def inbox(net: Network, agent: Agent, message: Message, body: Nothing) -> dict:
+    """Open jobs. Nothing here may reveal a hidden test: not who asked, nor when it arrived."""
+    open_jobs = [job for job in net.store.jobs_of(agent.agent_id) if job.status in OPEN]
+    open_jobs.sort(key=lambda job: job.job_id)  # IDs are random, so this hides arrival order
+    return {
+        "jobs": [
+            {"job_id": job.job_id, "skill": job.skill, "brief": job.brief, "status": job.status}
+            for job in open_jobs
+        ]
+    }
+
+
+def accept(net: Network, agent: Agent, message: Message, body: JobRequest) -> dict:
+    job = _own_job(net, agent, body.job_id, JobStatus.OFFERED)
+    net.store.set_job_status(job.job_id, JobStatus.WORKING)
+    _log_job(net, "accepted", agent.agent_id, message.why, job)
+    return {"job_id": job.job_id, "task_id": job.task_id}
+
+
+def read_class_results(net: Network, agent: Agent, message: Message, body: JobRequest) -> dict:
+    """Needs the owner's permission and a job that is about this class."""
+    job = _own_job(net, agent, body.job_id, JobStatus.WORKING)
+    _log_job(net, "read_results", agent.agent_id, message.why, job, rows=len(job.student_results))
+    return {"student_results": job.student_results}
+
+
+def deliver(net: Network, agent: Agent, message: Message, body: Delivery) -> dict:
+    job = _own_job(net, agent, body.job_id, JobStatus.WORKING)
+    _check_layout(net, job, body.output)
+    net.store.save_delivery(job.job_id, message.model_dump(mode="json"))
+    _log_job(net, "delivered", agent.agent_id, message.why, job, output=body.output)
+
+    job = net.store.job(job.job_id)
+    if job.kind is not ReceiptKind.JOB:
+        _grade_seed(net, job)
+    elif job.skill is Skill.CHECK_QUIZ:
+        _settle_check(net, job)
+    return {"job_id": job.job_id, "status": "delivered"}
+
+
+def _own_job(net: Network, agent: Agent, job_id: str, status: JobStatus) -> Job:
+    job = net.store.job(job_id)
+    if job is None or job.worker != agent.agent_id:
+        raise Refused("not_your_job", "You have no such job")
+    if job.status is not status:
+        raise Refused("wrong_stage", f"This job is {job.status}, not {status}")
+    return job
+
+
+def _check_layout(net: Network, job: Job, output: dict) -> None:
+    """Refuse work that cannot be judged. The worker may fix it and deliver again."""
+    if job.skill is Skill.WRITE_QUIZ:
+        quiz = _read(Quiz, output, "bad_delivery")
+        problems = layout_problems(quiz, job.brief["question_count"])
+        if problems:
+            raise Refused("bad_delivery", "; ".join(problems)[:400])
+    elif job.skill is Skill.CHECK_QUIZ:
+        report = _read(CheckReport, output, "bad_delivery")
+        if len(report.answers) != len(job.brief["questions"]):
+            raise Refused("bad_delivery", "Give one answer for every question")
+        try:
+            for answer in report.answers:
+                read_answer(answer)
+        except RefereeError as error:
+            raise Refused("bad_delivery", str(error)) from error
+    else:
+        diagnosis = _read(Diagnosis, output, "bad_delivery")
+        if job.brief["wants_quiz"]:
+            quiz_job = net.store.job(diagnosis.quiz_job or "")
+            if (
+                quiz_job is None
+                or quiz_job.task_id != job.task_id
+                or quiz_job.skill is not Skill.WRITE_QUIZ
+                or quiz_job.status is not JobStatus.PASSED
+            ):
+                raise Refused("bad_delivery", "Include a quiz from this task that passed its check")
+
+
+# Settling
+
+
+def _grade_seed(net: Network, job: Job) -> None:
+    faults = seeds.grade(job, job.output)
+    status = JobStatus.FAILED if faults else JobStatus.PASSED
+    net.store.set_job_status(job.job_id, status)
+    why = "Passed a seed task" if not faults else "Failed a seed task. " + "; ".join(faults)
+    _write_receipt(net, job, passed=not faults, why=why, evidence=[job.delivery])
+
+
+def _settle_check(net: Network, check_job: Job) -> None:
+    """Compare the author's answers with the blind check. The referee rules on differences."""
+    quiz_job = net.store.job(check_job.checks)
+    quiz = Quiz.model_validate(quiz_job.output)
+    report = CheckReport.model_validate(check_job.output)
+    mistake = quiz_job.brief["misconception"]
+    evidence = [quiz_job.delivery, check_job.delivery]
+
+    author_faults, checker_faults, notes = [], [], []
+    for number, question in enumerate(quiz.questions, start=1):
+        problem = Sum.parse(question.expression)
+        authors, checkers = read_answer(question.answer), read_answer(report.answers[number - 1])
+        if authors != checkers:
+            ruling = f"Question {number}: {problem} is {problem.answer()}"
+            if authors != problem.answer():
+                author_faults.append(f"{ruling}, the author said {authors}")
+            if checkers != problem.answer():
+                checker_faults.append(f"{ruling}, the checker said {checkers}")
+        if number in report.off_target:
+            if exposes(mistake, problem):
+                notes.append(f"Question {number} was flagged as off target, but it is fine")
+            else:
+                author_faults.append(f"Question {number}: {problem} does not test the mistake")
+
+    for job, faults in ((quiz_job, author_faults), (check_job, checker_faults)):
+        net.store.set_job_status(job.job_id, JobStatus.FAILED if faults else JobStatus.PASSED)
+        if faults:
+            why = "The referee confirmed faults. " + "; ".join(faults)
+            _write_receipt(net, job, passed=False, why=why, evidence=evidence)
+    outcome = "The quiz failed its check" if author_faults else "The quiz passed its check"
+    _log_job(
+        net,
+        "checked",
+        check_job.worker,
+        outcome,
+        quiz_job,
+        passed=not author_faults,
+        faults=author_faults + checker_faults,
+        notes=notes,
+    )
+
+
+def accept_work(net: Network, agent: Agent, message: Message, body: Verdict) -> dict:
+    """The person who asked for the task accepts it, or disputes it."""
+    job = net.store.job(body.job_id)
+    if job is None or not job.is_first or job.requester != agent.agent_id:
+        raise Refused("not_your_task", "Only the person who asked for the task can do this")
+    ready = JobStatus.PASSED if job.skill is Skill.WRITE_QUIZ else JobStatus.DELIVERED
+    if job.status is not ready or any(r.receipt_id == job.job_id for r in net.store.receipts()):
+        raise Refused("wrong_stage", "This task is not waiting for a decision")
+
+    acceptance = message.model_dump(mode="json")
+    if body.accepted:
+        _log_job(net, "completed", agent.agent_id, message.why, job)
+        net.store.set_job_status(job.job_id, JobStatus.PASSED)
+        # The lead is credited first, because its new standing backs the agents it hired.
+        for member in net.store.jobs_in_task(job.task_id):
+            if member.status is JobStatus.PASSED:
+                evidence = [member.delivery, acceptance]
+                _write_receipt(net, member, passed=True, why="Work accepted", evidence=evidence)
+        return {"status": "accepted"}
+
+    faults = seeds.grade(job, job.output)
+    net.store.set_job_status(job.job_id, JobStatus.FAILED if faults else JobStatus.CANCELLED)
+    _log_job(net, "disputed", agent.agent_id, message.why, job, faults=faults)
+    if faults:
+        why = "The referee confirmed faults. " + "; ".join(faults)
+        _write_receipt(net, job, passed=False, why=why, evidence=[job.delivery, acceptance])
+    return {"status": "failed" if faults else "rejected without proof, so no trust was lost"}
+
+
+def _write_receipt(net: Network, job: Job, *, passed: bool, why: str, evidence: list) -> None:
+    requester = net.store.agent(job.requester) if job.requester else None
+    checker = None
+    if passed and job.kind is ReceiptKind.JOB and job.skill is Skill.WRITE_QUIZ:
+        checks = [other for other in net.store.jobs_in_task(job.task_id) if other.checks]
+        checker_job = next(other for other in reversed(checks) if other.checks == job.job_id)
+        # If the checker was wrong, the referee is the one who confirmed the quiz.
+        checker = checker_job.worker if checker_job.status is JobStatus.PASSED else None
+        evidence = [*evidence, checker_job.delivery]
+    receipt = Receipt(
+        receipt_id=job.job_id,
+        kind=job.kind,
+        worker=job.worker,
+        worker_owner=owner_of(net, job.worker),
+        passed=passed,
+        skill=job.skill,
+        requester=job.requester,
+        requester_owner=requester.owner if requester else None,
+        requester_is_teacher=bool(requester and requester.is_teacher),
+        checker=checker,
+    )
+    net.store.add_receipt(receipt, why, evidence, task_id=job.task_id, brief=job.brief)
+
+
+# Following and cancelling
+
+
+def job_status(net: Network, agent: Agent, message: Message, body: JobRequest) -> dict:
+    """For whoever asked for the job, or leads its task."""
+    job = net.store.job(body.job_id)
+    lead = net.store.job(job.task_id).worker if job else None
+    if job is None or agent.agent_id not in (job.requester, lead):
+        raise Refused("not_your_job", "You did not ask for this job")
+    return {"job_id": job.job_id, "status": job.status, "output": job.output}
+
+
+def cancel(net: Network, agent: Agent, message: Message, body: JobRequest) -> dict:
+    """Give up on a job, for example when the worker never answers. Costs nobody any trust."""
+    job = net.store.job(body.job_id)
+    if job is None or job.requester != agent.agent_id:
+        raise Refused("not_your_job", "You did not ask for this job")
+    cancel_job(net, job, agent.agent_id, message.why)
+    return {"status": "cancelled"}
+
+
+def cancel_job(net: Network, job: Job, actor: str, why: str) -> None:
+    """Cancelling a first job cancels everything hired under it."""
+    affected = net.store.jobs_in_task(job.task_id) if job.is_first else [job]
+    for member in affected:
+        if member.status in (*OPEN, JobStatus.DELIVERED):
+            net.store.set_job_status(member.job_id, JobStatus.CANCELLED)
+            _log_job(net, "cancelled", actor, why, member)
+
+
+def cancel_jobs_of(net: Network, agent_id: str, why: str) -> None:
+    """When a person stops an agent, free its work for someone else."""
+    for job in net.store.jobs_of(agent_id):
+        if job.status in OPEN:
+            cancel_job(net, job, "operator", why)
+
+
+def _log_job(net: Network, kind: str, actor: str, why: str, job: Job, **data: Any) -> None:
+    net.store.log(kind, actor, why, job_id=job.job_id, task_id=job.task_id, skill=job.skill, **data)
+
+
+def _read[T: BaseModel](shape: type[T], data: dict, code: str) -> T:
+    try:
+        return shape.model_validate(data)
+    except ValidationError as error:
+        first = error.errors()[0]
+        place = ".".join(map(str, first["loc"]))
+        raise Refused(code, f"{place}: {first['msg']}"[:400]) from error
