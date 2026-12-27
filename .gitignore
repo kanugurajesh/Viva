@@ -1,10 +1,32 @@
-# Secrets and private keys: never commit these
+# Secrets, private keys and local databases: never commit these
 .env
+.env.*
+!.env.example
 .viva/
+*.key
+*.token
+*.db
+*.db-*
+
+# Working notes, kept on this computer only
+PLAN.md
+AI_LOG.md
 
 # Python
 .venv/
 __pycache__/
 *.pyc
+build/
+dist/
+*.egg-info/
 .pytest_cache/
 .ruff_cache/
+.coverage
+htmlcov/
+
+# Logs, editors and operating systems
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
