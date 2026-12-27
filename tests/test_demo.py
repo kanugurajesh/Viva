@@ -2,7 +2,8 @@
 
 import pytest
 
-from viva.demo import demo, read_results
+from viva.demo import demo
+from viva.teacher import BadResults, read_results
 
 
 @pytest.fixture(autouse=True)
@@ -17,7 +18,20 @@ def test_the_demo_completes_from_a_clean_start(tmp_path, capsys):
     assert "- Instant Quizzes: Has not proven this skill yet" in shown
 
 
-def test_class_results_can_come_from_a_spreadsheet(tmp_path):
-    path = tmp_path / "class.csv"
-    path.write_text("student,expression,answer\nStudent 1,1/2 ÷ 3/4,3/8\n", encoding="utf-8")
-    assert read_results(path)[0].expression == "1/2 ÷ 3/4"
+def test_class_results_can_come_from_a_spreadsheet():
+    text = "\ufeffstudent,expression,answer\nStudent 1,1/2 ÷ 3/4,3/8\n"
+    assert read_results(text)[0].expression == "1/2 ÷ 3/4"
+
+
+@pytest.mark.parametrize(
+    ("text", "problem"),
+    [
+        ("", "no results"),
+        ("name,sum\na,b\n", "needs the columns"),
+        ("student,expression,answer\nA,half of 3,1\n", "Line 2"),
+        ("student,expression,answer\nA,1/2 + 1/4,lots\n", "Line 2"),
+    ],
+)
+def test_unusable_spreadsheets_get_a_clear_reason(text, problem):
+    with pytest.raises(BadResults, match=problem):
+        read_results(text)

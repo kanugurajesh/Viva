@@ -1,0 +1,33 @@
+// Talks to the dashboard's server. The secret arrives in the link's #fragment, which browsers
+// never send over the network, and is then kept for this tab only.
+
+const STORAGE_KEY = "viva-token";
+
+const fragment = location.hash.slice(1);
+if (fragment.length > 20) {
+  sessionStorage.setItem(STORAGE_KEY, fragment);
+  history.replaceState(null, "", location.pathname);
+}
+
+async function call(path, options = {}) {
+  let response;
+  try {
+    response = await fetch(`/api/${path}`, {
+      ...options,
+      headers: {
+        "X-Viva-Token": sessionStorage.getItem(STORAGE_KEY) ?? "",
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+      },
+    });
+  } catch {
+    throw new Error("The network is not running. Start it again with: viva up");
+  }
+  const content = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(typeof content.detail === "string" ? content.detail : "That did not work. Check what you entered");
+  }
+  return content;
+}
+
+export const get = (path) => call(path);
+export const post = (path, body = {}) => call(path, { method: "POST", body: JSON.stringify(body) });

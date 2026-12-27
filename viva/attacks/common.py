@@ -43,6 +43,16 @@ class Report:
         """Did the network withstand the attack the brief describes?"""
         return not any(step.got_through for step in self.steps)
 
+    def add(self, tried: str, response: str, got_through: bool | None) -> None:
+        self.steps.append(Step(tried, response, got_through))
+
+    def as_dict(self) -> dict[str, Any]:
+        labelled = {
+            part: [asdict(step) | {"label": step.label} for step in getattr(self, part)]
+            for part in ("steps", "stronger")
+        }
+        return asdict(self) | labelled | {"survived": self.survived}
+
     def show(self) -> None:
         print(f"\nATTACK: {self.attack}")
         self._show_steps("What the bad agent tried", self.steps)
@@ -50,7 +60,7 @@ class Report:
         print("\n  Trust, before and after")
         for who, before, after in self.reputation:
             print(f"    {who:<34} {before:>3} -> {after}")
-        for note in self.notes:
+        for note in [*self.notes, *self.chart.get("in_words", [])]:
             print(f"\n  {note}")
         print(f"\n  RESULT: {'survived' if self.survived else 'NOT survived'}")
 
@@ -64,8 +74,7 @@ class Report:
     def save(self, folder: Path) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{self.attack.lower().replace(' ', '-')}.json"
-        contents = asdict(self) | {"survived": self.survived}
-        path.write_text(json.dumps(contents, indent=2, ensure_ascii=False), encoding="utf-8")
+        path.write_text(json.dumps(self.as_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
         return path
 
 
@@ -74,7 +83,7 @@ def attempt(tried: str, action: Callable[[], Any], if_allowed: str) -> Step:
     try:
         action()
     except HubRefused as refusal:
-        return Step(tried, f"{refusal.reason} ({refusal.code})", got_through=False)
+        return Step(tried, refusal.reason, got_through=False)
     return Step(tried, if_allowed, got_through=True)
 
 

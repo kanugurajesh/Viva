@@ -22,11 +22,11 @@ from viva.agents.gemini import LiveBrain
 from viva.agents.worker import CannotDo
 from viva.attacks import sabotage
 from viva.attacks.common import sound_quiz
-from viva.demo import GOAL
 from viva.evaluate import MESSY_CLASSES
 from viva.hub.seeds import BANK_SIZE, seed_contents
 from viva.models import CheckBrief, Misconception, Quiz, QuizBrief, Skill, StudentAnswer
 from viva.samples import messy_class, sample_class
+from viva.teacher import GOAL
 
 PARALLEL_CALLS = 6
 

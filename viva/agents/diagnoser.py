@@ -109,7 +109,7 @@ class Diagnoser(Worker):
         candidates = self.client.act("find_partner", search, why)["candidates"]
         available = [c for c in candidates if c["eligible"] and c["agent_id"] not in tried]
         if not available:
-            raise CannotDo(f"Nobody trustworthy is available for '{hiring['skill']}'")
+            raise CannotDo("No other agent with enough trust is free to do this job")
         best = available[0]
         reason = f"{best['name']} is the best choice: {best['reason']}. {why}"
         body = {"worker": best["agent_id"], "task_id": task_id} | hiring

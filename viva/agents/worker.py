@@ -57,7 +57,7 @@ class Worker(ABC):
         job_id = {"job_id": job["job_id"]}
         try:
             if job["status"] == "offered":
-                self.client.act("accept", job_id, f"I can do '{self.skill}' and I am free")
+                self.client.act("accept", job_id, "This is my skill, and I am free")
             output, why = self.work(job)
             body = job_id | {"output": output.model_dump(mode="json")}
             self.client.act("deliver", body, why[:500])

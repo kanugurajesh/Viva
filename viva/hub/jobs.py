@@ -263,7 +263,8 @@ def _grade_seed(net: Network, job: Job) -> None:
     faults = seeds.grade(job, job.output)
     status = JobStatus.FAILED if faults else JobStatus.PASSED
     net.store.set_job_status(job.job_id, status)
-    why = "Passed a seed task" if not faults else "Failed a seed task. " + "; ".join(faults)
+    test = "an exam" if job.kind is ReceiptKind.EXAM else "a hidden test"
+    why = f"Failed {test}. " + "; ".join(faults) if faults else f"Passed {test}"
     _write_receipt(net, job, passed=not faults, why=why, evidence=[job.delivery])
 
 
@@ -331,7 +332,13 @@ def accept_work(net: Network, agent: Agent, message: Message, body: Verdict) -> 
         for member in net.store.jobs_in_task(job.task_id):
             if member.status is JobStatus.PASSED:
                 evidence = [member.delivery, acceptance]
-                _write_receipt(net, member, passed=True, why="Work accepted", evidence=evidence)
+                _write_receipt(
+                    net,
+                    member,
+                    passed=True,
+                    why="Did real work that was accepted",
+                    evidence=evidence,
+                )
         return {"status": "accepted"}
 
     # The referee marks everyone's work again, in case an author and a checker lied together.

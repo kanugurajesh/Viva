@@ -8,6 +8,7 @@ model output is untrusted input.
 import hashlib
 import json
 import os
+import time
 from pathlib import Path
 from typing import Protocol
 
@@ -39,8 +40,9 @@ class ReplayBrain:
 
     mode = "replay"
 
-    def __init__(self, folder: Path = RECORDINGS_DIR):
+    def __init__(self, folder: Path = RECORDINGS_DIR, pause: float = 0):
         self.folder = folder
+        self.pause = pause  # so that people can follow what is happening on screen
 
     def ask[T: BaseModel](self, role: str, prompt: str, schema: type[T]) -> T:
         path = recording_path(self.folder, role, prompt, schema)
@@ -49,6 +51,7 @@ class ReplayBrain:
                 f"No recording for this {role} question ({path.name}). "
                 "Replay only covers the bundled data; set GEMINI_API_KEY to run live."
             )
+        time.sleep(self.pause)
         return schema.model_validate(json.loads(path.read_text(encoding="utf-8"))["answer"])
 
 
@@ -60,4 +63,4 @@ def make_brain() -> Brain:
         from viva.agents.gemini import LiveBrain
 
         return LiveBrain(key, os.environ.get("VIVA_MODEL") or DEFAULT_MODEL)
-    return ReplayBrain()
+    return ReplayBrain(pause=float(os.environ.get("VIVA_REPLAY_PAUSE", "0")))

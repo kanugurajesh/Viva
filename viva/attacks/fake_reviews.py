@@ -113,11 +113,17 @@ def _earn_the_right_to_vouch(
         )
     )
     curve = [_score_with_real_workers(count) for count in range(CHART_SIZE + 1)]
-    report.chart = {"real_jobs_done_by_fakes": list(range(CHART_SIZE + 1)), "trust": curve}
+    in_words = "Mallory's trust if N fakes each finish one real job first. " + ", ".join(
+        f"{count}: {curve[count]}" for count in (0, 1, 3, 5, 10, 20)
+    )
+    report.chart = {
+        "real_jobs_done_by_fakes": list(range(CHART_SIZE + 1)),
+        "trust": curve,
+        "in_words": [in_words],
+    }
     report.notes.append(
-        "What cheating costs: Mallory's trust if N fakes each finish one real job first. "
-        + ", ".join(f"{count}: {curve[count]}" for count in (0, 1, 3, 5, 10, 20))
-        + ". Each point has to be paid for with useful work that a real teacher accepted."
+        "Every point of fake trust has to be paid for with useful work that a real teacher "
+        "accepted."
     )
 
 

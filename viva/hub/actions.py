@@ -20,16 +20,17 @@ class Action:
     needs: Permission | None
     body: type[BaseModel]
     handler: Callable[[Network, Agent, Message, Any], dict[str, Any]]
+    only_looks: bool = False
 
 
 ACTIONS: dict[str, Action] = {
     "find_partner": Action(Permission.HIRE_AGENTS, jobs.PartnerSearch, jobs.find_partner),
     "hire": Action(Permission.HIRE_AGENTS, jobs.HireRequest, jobs.hire),
-    "job_status": Action(Permission.HIRE_AGENTS, jobs.JobRequest, jobs.job_status),
+    "job_status": Action(Permission.HIRE_AGENTS, jobs.JobRequest, jobs.job_status, only_looks=True),
     "cancel": Action(Permission.HIRE_AGENTS, jobs.JobRequest, jobs.cancel),
     "accept_work": Action(Permission.HIRE_AGENTS, jobs.Verdict, jobs.accept_work),
     "request_exam": Action(Permission.DO_JOBS, jobs.ExamRequest, jobs.request_exam),
-    "inbox": Action(Permission.DO_JOBS, jobs.Nothing, jobs.inbox),
+    "inbox": Action(Permission.DO_JOBS, jobs.Nothing, jobs.inbox, only_looks=True),
     "accept": Action(Permission.DO_JOBS, jobs.JobRequest, jobs.accept),
     "deliver": Action(Permission.DO_JOBS, jobs.Delivery, jobs.deliver),
     "give_up": Action(Permission.DO_JOBS, jobs.JobRequest, jobs.give_up),
@@ -40,6 +41,7 @@ ACTIONS: dict[str, Action] = {
 
 # Refusals that a signature proves were deliberate cheating.
 CHEATING = {"forged_sender", "not_your_profile", "altered_profile"}
+STOPPED = {"agent_stopped", "network_stopped"}
 
 
 def perform(net: Network, message: Message) -> dict[str, Any]:
@@ -72,6 +74,9 @@ def _read_body(action: Action, message: Message) -> BaseModel:
 
 
 def _record_refusal(net: Network, message: Message, refusal: Refused) -> None:
+    action = ACTIONS.get(message.action)
+    if refusal.code in STOPPED and action and action.only_looks:
+        return  # stopped agents keep asking whether they may go on, which would flood the record
     culprit = net.store.agent(refusal.culprit) if refusal.culprit else None
     with net.store.transaction():
         net.store.log(

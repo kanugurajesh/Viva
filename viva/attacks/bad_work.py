@@ -8,10 +8,10 @@ from viva.attacks.common import Report, Step, do_job, join, pass_exams, score_of
 from viva.attacks.fake_reviews import wait_for_check
 from viva.attacks.sabotage import nonsense_stories, one_wrong_answer
 from viva.client import HubClient
-from viva.demo import Narrator, run_task
 from viva.launch import LocalNetwork
 from viva.models import Permission, Quiz, QuizBrief, Skill
 from viva.samples import sample_class
+from viva.teacher import Desk
 
 
 class ShadyAuthor(Author):
@@ -46,7 +46,7 @@ def run(network: LocalNetwork) -> Report:
     report = Report("Bad work")
     before = {agent["name"]: agent["score"] for agent in network.operator.agents()}
     teacher = network.join_teacher()
-    finished = run_task(network, Narrator(network, quiet=True), teacher, sample_class(0)[1])
+    finished = Desk(teacher).run_task(sample_class(0)[1])
     after = {agent["name"]: agent["score"] for agent in network.operator.agents()}
 
     events = network.operator.events()
@@ -121,8 +121,8 @@ def _confusing_but_correct(network: LocalNetwork, report: Report, teacher: HubCl
             "homework to clouds",
             f"It passed, and trust rose from {before} to {after}. "
             + (
-                f"The Checker did warn the teacher about questions {flagged}, but a warning is "
-                "an opinion, so it costs no trust"
+                f"The Checker did warn the teacher about {len(flagged)} of the questions, "
+                "but a warning is an opinion, so it costs no trust"
                 if flagged
                 else "The Checker did not notice either"
             ),

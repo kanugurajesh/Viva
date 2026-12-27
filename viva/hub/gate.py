@@ -31,7 +31,7 @@ def check_identity(store: Store, message: Message) -> None:
     if signer != message.sender:
         raise Refused(
             "forged_sender",
-            f"Signed by {signer} while claiming to be {message.sender}",
+            "The signature belongs to a different agent than the one named as the sender",
             culprit=signer,
         )
     if message.recipient != HUB:

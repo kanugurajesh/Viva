@@ -13,11 +13,11 @@ from viva.agents.diagnoser import Diagnoser, Findings
 from viva.agents.roster import AGENTS
 from viva.attacks import sabotage
 from viva.audit import audit
-from viva.demo import Narrator, run_task, wait_for_team
 from viva.launch import LocalNetwork
 from viva.models import CheckBrief, CheckReport, Misconception, Quiz, QuizBrief
 from viva.referee import Sum, exposes, is_main_mistake, read_answer
 from viva.samples import messy_class, sample_class, sample_quiz
+from viva.teacher import Desk
 
 CLASSES = 20
 MESSY_CLASSES = 10
@@ -46,11 +46,10 @@ def evaluate(home: Path) -> list[Result]:
 def _full_tasks(home: Path) -> list[Result]:
     finished = 0
     with LocalNetwork(home, AGENTS, surprise_rate=0) as network:
-        wait_for_team(network)
-        teacher = network.join_teacher()
+        network.wait_until_ready()
+        desk = Desk(network.join_teacher())
         for number in range(CLASSES):
-            narrator = Narrator(network, quiet=True)
-            finished += run_task(network, narrator, teacher, sample_class(number)[1]) is not None
+            finished += desk.run_task(sample_class(number)[1]) is not None
         events = network.operator.events()
         first_try = sum(e.kind == "checked" and e.data["passed"] for e in events)
         rejected = sum(e.kind == "checked" and not e.data["passed"] for e in events)

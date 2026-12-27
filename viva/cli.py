@@ -4,6 +4,7 @@ import argparse
 import os
 import sys
 import time
+import webbrowser
 from pathlib import Path
 
 import httpx
@@ -11,18 +12,20 @@ import uvicorn
 from dotenv import load_dotenv
 
 from viva.agents.brain import BrainError, make_brain
-from viva.agents.roster import run_agent
+from viva.agents.roster import AGENTS, run_agent
 from viva.attacks.bad_work import NEEDS as EVERY_AGENT
 from viva.attacks.runner import ATTACKS, run_attack
 from viva.audit import audit
 from viva.client import HubRefused
-from viva.demo import demo, read_results
+from viva.demo import demo
 from viva.evaluate import evaluate, save_results
 from viva.hub.app import create_app
 from viva.hub.network import Network
 from viva.hub.store import Store, to_receipt
-from viva.launch import LaunchError, Operator, token_in
+from viva.launch import LaunchError, LocalNetwork, Operator, token_in
 from viva.models import Quiz
+from viva.studio import Studio, create_studio
+from viva.teacher import BadResults, read_results
 from viva.trust import Standing, standings
 
 CHECK_PROMPT = (
@@ -40,8 +43,34 @@ def hub_url() -> str:
     return os.environ.get("VIVA_HUB", "http://127.0.0.1:8400")
 
 
+def dashboard_network() -> Path:
+    """The network behind the dashboard. `stop`, `resume` and `verify` act on it."""
+    return home() / "network"
+
+
 def operator() -> Operator:
-    return Operator(hub_url(), token_in(home()))
+    if "VIVA_HUB" in os.environ:
+        return Operator(hub_url(), token_in(home()))
+    address = dashboard_network() / "hub.url"
+    if not address.exists():
+        raise LaunchError("No network is running. Start one with: viva up")
+    return Operator(address.read_text(), token_in(dashboard_network()))
+
+
+def run_dashboard(args: argparse.Namespace) -> int:
+    folder = dashboard_network()
+    if args.fresh and folder.exists():
+        folder.rename(fresh_home("old-network"))
+    pause = 0 if make_brain().mode == "live" else args.pause
+    with LocalNetwork(folder, AGENTS, replay_pause=pause) as network:
+        token = token_in(folder)
+        app = create_studio(Studio(network, home()), token)
+        link = f"http://127.0.0.1:{args.port}/#{token}"
+        print(f"Open the dashboard: {link}\nPress Ctrl+C here to stop everything.", flush=True)
+        if not args.no_browser:
+            webbrowser.open(link)
+        uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+    return 0
 
 
 def run_hub(args: argparse.Namespace) -> int:
@@ -59,13 +88,15 @@ def start_agent(args: argparse.Namespace) -> int:
 
 
 def run_demo(args: argparse.Namespace) -> int:
-    results = read_results(args.results) if args.results else None
+    results = read_results(args.results.read_text(encoding="utf-8")) if args.results else None
     return demo(fresh_home("demo"), results, args.class_number)
 
 
 def fresh_home(label: str) -> Path:
     """A new folder per run, so earlier runs cannot affect the result."""
-    return home() / "runs" / f"{label}-{time.strftime('%Y%m%d-%H%M%S')}"
+    folder = home() / "runs" / f"{label}-{time.strftime('%Y%m%d-%H%M%S')}"
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    return folder
 
 
 def attack(args: argparse.Namespace) -> int:
@@ -99,7 +130,7 @@ def control(args: argparse.Namespace) -> int:
 def verify_record(args: argparse.Namespace) -> int:
     """Check the hub's whole record independently, then show every score it leads to."""
     events = operator().events()
-    last_seen_file = home() / "last_verified"
+    last_seen_file = (home() if "VIVA_HUB" in os.environ else dashboard_network()) / "last_verified"
     last_seen = last_seen_file.read_text() if last_seen_file.exists() else None
     problems = audit(events, last_seen)
     receipts = [to_receipt(e.data["receipt"]) for e in events if e.kind == "receipt"]
@@ -139,6 +170,15 @@ def record(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="viva", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+
+    up = commands.add_parser("up", help="run the network with its dashboard")
+    up.add_argument("--port", type=int, default=8400)
+    up.add_argument("--fresh", action="store_true", help="start again with new agents")
+    up.add_argument("--no-browser", action="store_true", help="only print the link")
+    up.add_argument(
+        "--pause", type=float, default=1.5, help="seconds each recorded answer takes in replay"
+    )
+    up.set_defaults(run=run_dashboard)
 
     show = commands.add_parser("demo", help="three agents complete a teacher's task")
     show.add_argument("--class-number", type=int, default=0, help="which made-up class to use")
@@ -191,10 +231,10 @@ def main() -> int:
     args = build_parser().parse_args()
     try:
         return args.run(args)
-    except (BrainError, HubRefused, LaunchError) as error:
+    except (BadResults, BrainError, HubRefused, LaunchError) as error:
         print(f"Error: {error}", file=sys.stderr)
     except httpx.ConnectError:
-        print(f"Error: no hub is running at {hub_url()}. Start it: viva hub", file=sys.stderr)
+        print("Error: the network is not running. Start it with: viva up", file=sys.stderr)
     except KeyboardInterrupt:
         print("Stopped.")
     return 1

@@ -11,6 +11,15 @@ WORK = {
 }
 
 
+def mark(event: Event) -> str | None:
+    """A tick or a cross for the margin, when something was judged."""
+    if event.kind == "receipt":
+        return "tick" if event.data["receipt"]["passed"] else "cross"
+    if event.kind == "checked":
+        return "tick" if event.data["passed"] else "cross"
+    return {"refused": "cross", "completed": "tick", "disputed": "cross"}.get(event.kind)
+
+
 def describe(event: Event, names: Mapping[str, str]) -> str:
     """What happened, without the reason. `names` maps agent IDs to names."""
     data = event.data

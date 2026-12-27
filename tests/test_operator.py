@@ -95,3 +95,15 @@ def test_every_stop_is_recorded_with_its_reason(world):
     world.operator("stop", why="Looks wrong")
     event = world.last_event()
     assert (event.kind, event.actor, event.why) == ("stopped", "operator", "Looks wrong")
+
+
+def test_a_stopped_agent_asking_for_work_does_not_flood_the_record(world):
+    agent = world.join()
+    world.operator("stop", agent_id=agent.keys.id)
+    entries = len(world.store.events())
+    with refused("agent_stopped"):
+        agent.act("inbox")
+    assert len(world.store.events()) == entries
+    with refused("agent_stopped"):
+        agent.act("request_exam", {"skill": "write_quiz"})
+    assert world.last_event().kind == "refused"

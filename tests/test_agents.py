@@ -134,7 +134,7 @@ def test_the_lead_says_so_when_nobody_can_help(cast):
     before = cast.score(cast.lead)
     Diagnoser(cast.lead, lead_brain()).do_waiting_jobs()
     assert cast.teacher.act("job_status", {"job_id": task})["status"] == "cancelled"
-    assert "Nobody trustworthy" in kinds(cast.world, "cancelled")[-1].why
+    assert "No other agent with enough trust" in kinds(cast.world, "cancelled")[-1].why
     assert cast.score(cast.lead) == before
 
 
