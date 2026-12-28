@@ -11,6 +11,9 @@ from viva.hub.store import OPEN, Agent, JobStatus
 from viva.models import Permission, Skill
 from viva.trust import HIRING_LINE, Standing, standings
 
+# A free agent asks for work several times a second, so one this quiet has probably been closed.
+QUIET_MS = 5_000
+
 
 @dataclass(frozen=True)
 class Candidate:
@@ -32,17 +35,24 @@ def find_partners(
             continue
         standing = trust.get(agent.agent_id, Standing())
         problem = _problem(net, requester, agent, standing, skill, task_id)
-        busy = any(job.status in OPEN for job in net.store.jobs_of(agent.agent_id))
+        jobs = {job.status for job in net.store.jobs_of(agent.agent_id)}
+        busy = not jobs.isdisjoint(OPEN)
+        # An agent in the middle of a job says nothing until it is done.
+        quiet = (
+            JobStatus.WORKING not in jobs
+            and net.store.last_heard(agent.agent_id) < net.store.clock() - QUIET_MS
+        )
+        state = "not answering" if quiet else "busy" if busy else "free now"
         candidate = Candidate(
             agent.agent_id,
             agent.profile.name,
             standing.score,
             eligible=problem is None,
-            reason=problem or f"Trust {standing.score}, {'busy' if busy else 'free now'}",
+            reason=problem or f"Trust {standing.score}, {state}",
         )
-        candidates.append((candidate.eligible, not busy, candidate.score, candidate))
-    # Eligible first, then whoever is free, then the most trusted.
-    candidates.sort(key=lambda entry: entry[:3], reverse=True)
+        candidates.append((candidate.eligible, not quiet, not busy, candidate.score, candidate))
+    # Eligible first, then whoever is answering, then whoever is free, then the most trusted.
+    candidates.sort(key=lambda entry: entry[:4], reverse=True)
     return [candidate for *_, candidate in candidates]
 
 

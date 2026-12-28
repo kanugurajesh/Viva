@@ -28,6 +28,18 @@ def test_it_passes_its_exams_and_outranks_quiz_author(world, example):
     assert agent.exams_finished == 3
 
 
+def test_running_it_again_after_a_change_keeps_its_trust(world, example, monkeypatch):
+    client, owner = HubClient(world.http, KeyPair()), KeyPair()
+    for run in range(2):
+        monkeypatch.setattr("time.time", lambda run=run: 1_800_000_000 + run)
+        agent = example["MyAgent"](client, brain=None)
+        agent.join(example["my_profile"](client.keys, owner))
+        for _ in range(8):
+            agent.take_turn()
+        assert client.my_score() == 47
+    assert agent.exams_finished == 0, "it already proved itself"
+
+
 @pytest.mark.parametrize("mistake", Misconception)
 def test_its_quizzes_are_right(example, mistake):
     agent = example["MyAgent"](client=None, brain=None)

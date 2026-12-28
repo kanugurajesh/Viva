@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from viva.agents.worker import POLL_SECONDS, CannotDo, Worker
 from viva.models import DiagnoseBrief, Diagnosis, Misconception, Skill, StudentAnswer
 from viva.referee import WRONG_METHODS
+from viva.timeline import WORK
 
 PARTNER_TIMEOUT_SECONDS = 240
 MAX_HIRES = 6
@@ -135,7 +136,8 @@ class Diagnoser(Worker):
         candidates = self.client.act("find_partner", search, why)["candidates"]
         available = [c for c in candidates if c["eligible"] and c["agent_id"] not in tried]
         if not available:
-            raise CannotDo("No other agent with enough trust is free to do this job")
+            work = WORK[hiring["skill"]]
+            raise CannotDo(f"No other agent with enough trust is free to {work}")
         best = available[0]
         reason = f"{best['name']} is the best choice: {best['reason']}. {why}"
         body = {"worker": best["agent_id"], "task_id": task_id} | hiring

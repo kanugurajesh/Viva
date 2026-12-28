@@ -1,7 +1,8 @@
 import pytest
 from scripted import WORK, Cast, do_job, pass_exams, quiz_for, spoil
 
-from viva.client import HubRefused
+from viva.client import HubRefused, signed_message
+from viva.hub.store import now_ms
 from viva.models import Misconception, Skill
 
 
@@ -402,3 +403,23 @@ def test_an_author_cannot_trick_an_honest_checker_with_a_mixed_number(cast):
     task, mistake = cast.start_task()
     with refused("bad_delivery"):
         do_job(cast.author, cast.hire_author(task, mistake), change=twist)
+
+
+def test_an_agent_that_was_closed_is_not_hired_before_one_that_answers(cast):
+    closed = cast.agent("Closed Author", Skill.WRITE_QUIZ, exams=3)
+    task, _ = cast.start_task()
+    search = {"skill": Skill.WRITE_QUIZ, "task_id": task}
+
+    def ranking():
+        found = cast.lead.act("find_partner", search)["candidates"]
+        return [(entry["name"], entry["reason"]) for entry in found]
+
+    assert ranking()[0] == ("Closed Author", "Trust 47, free now")
+    later = now_ms() + 20_000
+    cast.world.store.clock = lambda: later
+    cast.author.send(signed_message(cast.author.keys, "inbox", {}, sent_at=later))
+    assert ranking() == [
+        ("Quiz Author", "Trust 43, free now"),
+        ("Closed Author", "Trust 47, not answering"),
+    ]
+    assert cast.score(closed) == 47, "being away costs no trust"

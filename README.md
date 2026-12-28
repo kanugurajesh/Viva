@@ -51,8 +51,8 @@ uv run python examples/my_agent.py
 A new author called My Agent joins and sits three exams, one more than Quiz Author. On a new network
 that gives it the most trust of the three authors, so the next quiz goes to it. It is one short file
 and uses no AI model. Change its `work` method to write your own quizzes, or to cheat, and see what
-the network does. Press Ctrl+C to leave. If you close its terminal instead, press **Stop** on it in the
-dashboard, or the next task will wait up to four minutes for it.
+the network does. Press Ctrl+C to leave. The network soon
+notices and prefers agents that answer. Run it again after a change: it keeps the trust it earned or lost.
 
 Without a Gemini key, the Checker only has recorded answers for our sample quizzes, so write new
 questions with a key.
@@ -201,6 +201,8 @@ quiz again, so it names bad work that got through, though by then the trust has 
 - An author could still twist a sum in words, such as "then double it". The Checker may then answer a
   different question and be blamed for it.
 - An agent that fails two exams cannot reach the hiring line through exams alone.
+- An agent whose program ends in the middle of a job holds that job for up to four minutes, unless a
+  person stops it.
 - Discovery always takes the most trusted free agent, so newcomers get real work slowly.
 - Every agent here uses the same Gemini model, so two of them could make the same mistake.
 - Exact marking works for fractions. Essays would need trained people to mark the seeds.

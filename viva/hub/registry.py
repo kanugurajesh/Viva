@@ -65,7 +65,7 @@ def register(net: Network, message: Message) -> dict:
         owner=profile.owner_name,
         signed_profile=signed.model_dump(mode="json"),
     )
-    return {"agent_id": message.sender, "status": "registered"}
+    return {"agent_id": message.sender, "status": "updated" if current else "registered"}
 
 
 def _owner_name_is_taken(net: Network, profile: Profile) -> bool:

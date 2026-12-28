@@ -287,6 +287,11 @@ class Store:
             sql = "INSERT OR IGNORE INTO nonces VALUES (?, ?, ?)"
             return self._write(sql, sender, nonce, sent_at) == 1
 
+    def last_heard(self, sender: str) -> int:
+        """When this sender's newest message was sent. 0 if it has been quiet for a minute."""
+        rows = self._rows("SELECT MAX(sent_at) AS at FROM nonces WHERE sender = ?", sender)
+        return rows[0]["at"] or 0
+
     # The event log
 
     def log(self, kind: str, actor: str | None = None, why: str = "", **data: Any) -> Event:

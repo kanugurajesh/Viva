@@ -6,10 +6,11 @@ Start the dashboard with `uv run viva up`. Then, in a second terminal:
 
 It sits three exams, one more than Quiz Author, so on a new network it earns more trust and is
 hired first. This one uses no AI model. Change `work` to make it your own, or make it cheat.
+Run it again after a change. It is still the same agent, so it keeps the trust it earned or lost.
 """
 
 import sys
-from contextlib import suppress
+import time
 from typing import Any
 
 import httpx
@@ -46,6 +47,7 @@ def my_profile(keys: KeyPair, owner: KeyPair) -> SignedProfile:
         description="Writes quizzes without any AI model.",
         skills=[MyAgent.skill],
         permissions=[Permission.DO_JOBS],
+        version=int(time.time()),  # each run is newer, so you can change what is written here
     )
 
 
@@ -63,12 +65,7 @@ def main() -> None:
         except HubRefused as refusal:
             sys.exit(f"The network refused: {refusal.reason}")
         except KeyboardInterrupt:
-            # Say goodbye, so that nobody hires an agent that is no longer running. A revoked key
-            # can never be used again, so the next run makes a new one and starts from zero.
-            with suppress(HubRefused, httpx.TransportError):
-                HubClient(http, owner).act("revoke", {"agent_id": keys.id}, "I am leaving")
-                (folder / "agent.key").unlink()
-            print("Left the network.")
+            print("Left. Others are hired instead, until you run this again.")
 
 
 if __name__ == "__main__":
