@@ -23,7 +23,7 @@ from viva.attacks import lab
 from viva.attacks.runner import run_attack
 from viva.client import HubClient, HubRefused
 from viva.connections import connections
-from viva.hub.store import Event, JobStatus, to_receipt
+from viva.hub.store import OPEN, Event, JobStatus, to_receipt
 from viva.launch import LaunchError, LocalNetwork
 from viva.models import Misconception, Skill, StudentAnswer
 from viva.referee import WRONG_METHODS, RefereeError, read_answer
@@ -112,6 +112,12 @@ class Studio:
             self.task_id = self.desk.post_task(results)
             self.last_view = {"status": JobStatus.OFFERED}
             return self.task_id
+
+    def cancel_task(self) -> None:
+        with self.lock:
+            if self.task_id is None or self.desk.job(self.task_id)["status"] not in OPEN:
+                raise HTTPException(409, "There is no unfinished task to cancel")
+            self.desk.cancel(self.task_id, "You cancelled this task. Nobody lost trust.")
 
     def task(self, events: list[Event], stopped: bool) -> dict[str, Any] | None:
         """The current task. A stopped network answers nobody, so then show what we last saw."""
@@ -319,6 +325,11 @@ def create_studio(studio: Studio, token: str) -> FastAPI:
         verdict = "accepted" if decision.accepted else "rejected"
         why = f"A person read the work and {verdict} it"
         return studio.desk.decide(studio.task_id, decision.accepted, why)
+
+    @app.post("/api/task/cancel", dependencies=guarded)
+    def cancel() -> dict[str, str]:
+        studio.cancel_task()
+        return {"status": "cancelled"}
 
     @app.get("/api/attacks", dependencies=guarded)
     def attacks() -> dict[str, Any]:

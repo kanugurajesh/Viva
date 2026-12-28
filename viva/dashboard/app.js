@@ -2,7 +2,7 @@
 
 import { notebooks } from "./agents.js";
 import { get, post } from "./api.js";
-import { renderIfChanged } from "./dom.js";
+import { h, renderIfChanged } from "./dom.js";
 import { setUpHome } from "./home.js";
 import { setUpLab, updateLab } from "./lab.js";
 import { mapWidth, trustMap } from "./map.js";
@@ -21,7 +21,7 @@ let networkStopped = false;
 let connectionLost = false;
 
 function say(text, good = false) {
-  notice.textContent = text;
+  find("notice-text").textContent = text;
   notice.classList.toggle("good", good);
   notice.hidden = !text;
 }
@@ -46,7 +46,8 @@ async function refresh() {
   addEntries(fresh);
 
   networkStopped = state.network_stopped;
-  find("mode").textContent = state.mode === "live" ? "Live answers from Gemini" : "Recorded Gemini answers";
+  // Narrow windows show only the first word.
+  find("mode").replaceChildren(state.mode === "live" ? "Live" : "Recorded", h("span", { class: "mode-more" }, " Gemini answers"));
   stopAll.textContent = networkStopped ? "Resume everything" : "Stop everything";
   stopAll.classList.toggle("stop", !networkStopped);
   stopAll.classList.toggle("go", networkStopped);
@@ -74,9 +75,20 @@ async function keepUpToDate() {
   setTimeout(keepUpToDate, REFRESH_MS);
 }
 
-// Only phones show the menu button. Wider screens always show what is in the menu.
+// Only narrow windows show the menu button. Wider ones always show what is in the menu.
 function openMenu(open) {
   menuButton.setAttribute("aria-expanded", String(open));
+}
+
+// The yellow line slides to a tab that was pressed, but jumps when the tabs themselves move.
+function placeTabLine(slide) {
+  const line = find("tab-line");
+  const tab = document.querySelector(".tabs [aria-current]");
+  if (!slide) line.style.transition = "none";
+  line.style.transform = `translateX(${tab.offsetLeft}px) scaleX(${tab.offsetWidth / 100})`;
+  if (slide) return;
+  line.getBoundingClientRect(); // applies the jump before sliding is allowed again
+  line.style.transition = "";
 }
 
 function showView() {
@@ -88,9 +100,11 @@ function showView() {
     if (link.dataset.view === name) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
+  placeTabLine(true);
   if (name === "classroom") showLatest();
 }
 
+find("notice-close").addEventListener("click", () => say(""));
 stopAll.addEventListener("click", () => act(() => post(networkStopped ? "resume" : "stop")));
 menuButton.addEventListener("click", () => openMenu(menuButton.getAttribute("aria-expanded") !== "true"));
 document.querySelector(".top").addEventListener("keydown", (event) => {
@@ -120,6 +134,12 @@ addEventListener("hashchange", () => {
 
 setUpHome();
 showView();
+// Also runs once at the start. Fonts, the "Your turn" tag and the window can all change the tabs.
+const tabSizes = new ResizeObserver(() => placeTabLine(false));
+for (const tab of document.querySelectorAll(".tabs a")) tabSizes.observe(tab);
+// The top bar stays in view and can take one row or two. Messages stick just below it.
+const topBar = document.querySelector(".top");
+new ResizeObserver(() => document.documentElement.style.setProperty("--top-height", `${topBar.offsetHeight}px`)).observe(topBar);
 try {
   await loadClasses();
   await setUpLab(act);

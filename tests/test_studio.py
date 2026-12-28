@@ -25,6 +25,7 @@ PROTECTED = [
     ("POST", "/api/resume"),
     ("POST", "/api/task"),
     ("POST", "/api/task/decision"),
+    ("POST", "/api/task/cancel"),
     ("POST", "/api/attacks"),
     ("POST", "/api/attacks/your-quiz"),
     ("POST", "/api/attacks/your-message"),
@@ -115,6 +116,17 @@ def test_a_teacher_can_get_and_accept_a_quiz(page):
     assert after["Diagnoser"] > before["Diagnoser"]
     assert after["Instant Quizzes"] == 0
     assert page.get("/api/record").json()["problems"] == []
+
+
+def test_a_teacher_can_cancel_a_task_and_ask_again(page):
+    assert page.post("/api/task/cancel").status_code == 409, "the last task is over"
+    before = {a["name"]: a["score"] for a in state(page)["agents"]}
+    page.post("/api/task", json={"class_number": 3})
+    assert page.post("/api/task/cancel").status_code == 200
+    after = state(page)
+    assert after["task"]["status"] == "cancelled"
+    assert "You cancelled this task" in after["task"]["ended_because"]
+    assert {a["name"]: a["score"] for a in after["agents"]} == before
 
 
 def test_a_person_can_stop_and_resume_the_network(page):

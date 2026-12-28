@@ -100,6 +100,9 @@ class Desk:
     def decide(self, job_id: str, accepted: bool, why: str) -> dict[str, Any]:
         return self.account.act("accept_work", {"job_id": job_id, "accepted": accepted}, why)
 
+    def cancel(self, job_id: str, why: str) -> None:
+        self.account.act("cancel", {"job_id": job_id}, why)
+
     def run_task(
         self, results: list[StudentAnswer], on_wait: Callable[[], None] = lambda: None
     ) -> FinishedWork | None:
@@ -109,7 +112,7 @@ class Desk:
         while (job := self.job(job_id))["status"] in (JobStatus.OFFERED, JobStatus.WORKING):
             on_wait()
             if time.monotonic() > deadline:
-                self.account.act("cancel", {"job_id": job_id}, "This took too long")
+                self.cancel(job_id, "This took too long")
                 raise LaunchError("The task took too long")
             time.sleep(0.2)
         if job["status"] != JobStatus.DELIVERED:

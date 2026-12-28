@@ -19,7 +19,7 @@ export function showTask(state, act) {
   renderIfChanged(sheet, { task, progress, mode: state.mode, chosen, stopped: state.network_stopped, ready: state.team_ready, exam_problem: state.exam_problem }, () => {
     if (!task) return chooser(state, act);
     if (task.paused && !["passed", "failed", "cancelled"].includes(task.status)) return paused();
-    if (progress) return following(progress);
+    if (progress) return following(progress, act);
     if (task.status === "delivered") return deciding(task, act);
     return finished(task, state, act);
   });
@@ -45,22 +45,22 @@ function chooser(state, act) {
       { class: "stack" },
       h("label", { for: "class-choice" }, "Made-up class"),
       h(
-        "select",
-        {
-          id: "class-choice",
-          onchange: (event) => {
-            chosen = Number(event.target.value);
-            showTask(state, act);
-            document.getElementById("class-choice").focus();
+        "div",
+        { class: "actions" },
+        h(
+          "select",
+          {
+            id: "class-choice",
+            onchange: (event) => {
+              chosen = Number(event.target.value);
+              showTask(state, act);
+              document.getElementById("class-choice").focus();
+            },
           },
-        },
-        classes.map((entry) => h("option", { value: entry.number, selected: entry.number === chosen }, entry.title)),
+          classes.map((entry) => h("option", { value: entry.number, selected: entry.number === chosen }, entry.title)),
+        ),
+        h("button", { type: "button", class: "button", disabled: !state.team_ready, onclick: () => start({ class_number: chosen }) }, "Ask for a practice quiz"),
       ),
-    ),
-    h(
-      "div",
-      { class: "actions" },
-      h("button", { type: "button", class: "button", disabled: !state.team_ready, onclick: () => start({ class_number: chosen }) }, "Ask for a practice quiz"),
     ),
     state.team_ready ? null : h("p", { role: "status" }, "The agents are still earning enough trust to be hired. They are sitting their first exams."),
     state.exam_problem ? h("p", { class: "warning" }, `The last exam went wrong, so that agent may try again. The reason: ${state.exam_problem}`) : null,
@@ -113,15 +113,23 @@ function steps(taskId, agents) {
     false,
   ];
   // Worth suggesting only while it would work: the first author is writing and nobody has stopped it.
-  const canStop = done[0] && !done[1] && !failed && agents.some((agent) => agent.name === "Quiz Author" && !agent.stopped);
-  return { done, failed, canStop };
+  const canStop = done[0] && !done[1] && !failed && agents.find((agent) => agent.name === "Quiz Author" && !agent.stopped);
+  return { done, failed, author: canStop ? canStop.agent_id : null };
 }
 
-function following({ done, failed, canStop }) {
+function following({ done, failed, author }, act) {
   const now = done.indexOf(false);
   const names = ["Find the class's main mistake", "Write a quiz that targets it", "Solve the quiz without seeing the answers", "Your decision"];
   return [
     title("The agents are working"),
+    author
+      ? h(
+          "div",
+          { class: "hint" },
+          h("p", {}, "Try this now: stop the author mid-job and see who gets hired."),
+          h("button", { type: "button", class: "button stop", onclick: () => act(() => post("stop", { agent_id: author })) }, "Stop Quiz Author"),
+        )
+      : null,
     h(
       "ol",
       { class: "steps" },
@@ -135,8 +143,8 @@ function following({ done, failed, canStop }) {
       ),
     ),
     failed ? h("p", {}, "A quiz failed its check, so the lead is hiring another author.") : null,
-    canStop ? h("p", { class: "hint" }, "Try this now: press Stop on Quiz Author and watch the lead hire someone else.") : null,
     h("p", { class: "soft" }, "Nobody chose these agents. The lead hires them by proven skill and trust."),
+    h("div", { class: "actions" }, h("button", { type: "button", class: "button quiet", onclick: () => act(() => post("task/cancel")) }, "Cancel this task")),
   ].filter(Boolean);
 }
 
@@ -149,7 +157,7 @@ function result(task) {
     h("div", { class: "stack" }, h("h3", {}, "What the class gets wrong"), h("p", { class: "written" }, task.summary)),
     h(
       "div",
-      { class: "stack" },
+      { class: `stack ${task.status === "passed" ? "printable" : ""}` },
       h("h3", {}, task.quiz.title),
       h(
         "ol",
@@ -197,6 +205,11 @@ function finished(task, state, act) {
       ? h("p", {}, "The agents who made it have gained trust.")
       : h("p", {}, task.ended_because ?? "The agents could not finish it."),
     ...(accepted ? result(task) : []),
-    h("div", { class: "actions" }, h("button", { type: "button", class: "button", onclick: again }, "Help another class")),
+    h(
+      "div",
+      { class: "actions" },
+      h("button", { type: "button", class: "button", onclick: again }, "Help another class"),
+      accepted ? h("button", { type: "button", class: "button quiet", onclick: () => print() }, "Print for students") : null,
+    ),
   ];
 }

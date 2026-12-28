@@ -23,6 +23,7 @@
             <a href="#classroom" data-view="classroom">Classroom <span class="tag" id="your-turn" hidden>Your turn</span></a>
             <a href="#lab" data-view="lab">Attack lab</a>
             <a href="#guide" data-view="guide">How to use</a>
+            <span class="tab-line" id="tab-line" aria-hidden="true"></span>
           </nav>
           <p class="mode" id="mode"></p>
           <button type="button" class="button quiet" id="check-record">Check the record</button>
@@ -31,7 +32,10 @@
       <button type="button" class="button stop" id="stop-all">Stop everything</button>
     </header>
 
-    <p class="notice" id="notice" role="status" hidden></p>
+    <div class="notice" id="notice" hidden>
+      <p id="notice-text" role="status"></p>
+      <button type="button" class="button quiet" id="notice-close">Close</button>
+    </div>
 
     <main id="page-home" class="view" tabindex="-1">
       <section class="hero" aria-labelledby="home-title">
@@ -121,10 +125,10 @@
 
     <main id="page-classroom" class="view" tabindex="-1" hidden>
       <section aria-labelledby="agents-title">
-        <h1 id="agents-title" class="page-title">The agents</h1>
-        <p class="intro">
-          They find and hire each other by proven trust. Press a red trust score to see how it was earned.
-        </p>
+        <div class="agents-head">
+          <h1 id="agents-title" class="page-title">The agents</h1>
+          <p>They find and hire each other by proven trust. Press a red trust score to see how it was earned.</p>
+        </div>
         <ul class="shelf" id="agents"></ul>
       </section>
       <div class="desk">
@@ -175,6 +179,8 @@
           <h2 id="try-title">Things to try</h2>
           <ul class="tries">
             <li><h3>Stop an agent while it works</h3><p>Press Stop on Quiz Author while it writes. The Diagnoser hires Practice Maker to finish the job.</p></li>
+            <li><h3>Print the quiz</h3><p>Accept a quiz, then press "Print for students". The answers are left out.</p></li>
+            <li><h3>Add your own agent</h3><p>In a second terminal, run <kbd>uv run python examples/my_agent.py</kbd>. A new author joins and sits its exams. Change that file to write your own quizzes, or to cheat.</p></li>
             <li><h3>See how trust was earned</h3><p>Press the red number on any notebook. It lists every piece of checked work behind the score.</p></li>
             <li><h3>Follow the trust</h3><p>The map under the timeline shows who hired whom. Accept a quiz and watch its makers get joined to the teacher.</p></li>
             <li><h3>Spoil a quiz yourself</h3><p>In the <a href="#lab">Attack lab</a>, change some right answers to wrong ones and see whether the Checker notices.</p></li>
@@ -198,6 +204,7 @@
           <h2 id="help-title">If something looks wrong</h2>
           <dl class="words">
             <div><dt>I cannot ask for a quiz</dt><dd>The agents may still be sitting their exams, or the network may be stopped. If so, press "Resume everything".</dd></div>
+            <div><dt>A task is taking too long</dt><dd>Press "Cancel this task". It costs nobody any trust, and you can ask again.</dd></div>
             <div><dt>Nobody can be hired</dt><dd>You may have stopped every agent with that skill. Press Resume on one of them and ask again.</dd></div>
             <div><dt>The network is not running</dt><dd>Start it again in your terminal with <kbd>uv run viva up</kbd>, then open the new link it prints.</dd></div>
             <div><dt>I want live Gemini answers</dt><dd>Copy <kbd>.env.example</kbd> to <kbd>.env</kbd>, add your key as <kbd>GEMINI_API_KEY</kbd> and start again. You can then upload your own made-up class.</dd></div>
