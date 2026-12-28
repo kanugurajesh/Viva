@@ -5,7 +5,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from viva.agents.roster import AGENTS
+from viva.agents.roster import CLASSROOM
 from viva.launch import LocalNetwork
 from viva.studio import Studio, create_studio
 
@@ -32,7 +32,7 @@ def app(tmp_path_factory):
     home = tmp_path_factory.mktemp("studio")
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("VIVA_MODE", "replay")
-        with LocalNetwork(home / "network", AGENTS, surprise_rate=0) as network:
+        with LocalNetwork(home / "network", CLASSROOM, surprise_rate=0) as network:
             yield create_studio(Studio(network, home), TOKEN)
 
 

@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from viva.agents.brain import make_brain
-from viva.agents.roster import BOASTER, load_keys
+from viva.agents.roster import BOASTER, CLASSROOM, load_keys
 from viva.attacks import lab
 from viva.attacks.runner import run_attack
 from viva.audit import audit
@@ -33,6 +33,7 @@ from viva.timeline import describe, mark
 from viva.trust import HIRING_LINE, Standing, standings
 
 DASHBOARD = Path(__file__).parent / "dashboard"
+RIVAL = CLASSROOM["rival-author"]
 OPERATIONS = {"+": "Adding", "-": "Subtracting", "×": "Multiplying", "÷": "Dividing"}
 SECURITY_HEADERS = {
     # Profiles and reasons are written by strangers, so the page may only run its own code.
@@ -192,9 +193,10 @@ def _team_ready(agents: list[dict[str, Any]]) -> bool:
     return {skill for agent in hireable for skill in agent["skills"]} >= set(Skill)
 
 
-def _team_order(agent: dict[str, Any]) -> tuple[bool, int, str]:
-    """In the order they work, with the unproven newcomer last."""
-    return agent["name"] == BOASTER.name, list(Skill).index(agent["skills"][0]), agent["name"]
+def _team_order(agent: dict[str, Any]) -> tuple[bool, int, bool]:
+    """In the order they work, with the main team first and the unproven newcomer last."""
+    place = list(Skill).index(agent["skills"][0])
+    return agent["name"] == BOASTER.name, place, agent["name"] == RIVAL.name
 
 
 class StopRequest(BaseModel):

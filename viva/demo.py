@@ -4,7 +4,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from viva.agents.roster import AGENTS, BOASTER, load_keys
+from viva.agents.roster import BOASTER, CLASSROOM, load_keys
 from viva.audit import audit
 from viva.client import HubClient
 from viva.launch import LocalNetwork
@@ -39,8 +39,8 @@ class Narrator:
 def demo(home: Path, results: list[StudentAnswer] | None, class_number: int) -> int:
     results = results or sample_class(class_number)[1]
     students = len({result.student for result in results})
-    print(f"Starting a hub and {len(AGENTS)} agents. Logs and keys: {home}\n")
-    with LocalNetwork(home, AGENTS) as network:
+    print(f"Starting a hub and {len(CLASSROOM)} agents. Logs and keys: {home}\n")
+    with LocalNetwork(home, CLASSROOM) as network:
         narrator = Narrator(network)
         keys, owner = load_keys(home, "boaster")
         HubClient(network.operator.http, keys).register(BOASTER.join_as(keys, owner))

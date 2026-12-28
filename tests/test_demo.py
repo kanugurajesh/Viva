@@ -15,7 +15,10 @@ def test_the_demo_completes_from_a_clean_start(tmp_path, capsys):
     assert demo(tmp_path, None, class_number=0) == 0
     shown = capsys.readouterr().out
     assert "Record check: sound" in shown
+    assert "+ Quiz Author: Trust 43, free now" in shown
+    assert "+ Practice Maker: Trust 33, free now" in shown
     assert "- Instant Quizzes: Has not proven this skill yet" in shown
+    assert "Quiz Author is the best choice" in shown
 
 
 def test_class_results_can_come_from_a_spreadsheet():

@@ -128,6 +128,23 @@ def test_the_lead_moves_on_from_a_partner_who_never_answers(cast, monkeypatch):
     assert "took too long" in kinds(cast.world, "cancelled")[0].why
 
 
+def test_the_lead_finds_a_replacement_when_a_person_stops_the_author_mid_job(cast):
+    rival = cast.agent("Practice Maker", Skill.WRITE_QUIZ, exams=1)
+    task = post_task(cast)
+
+    class StoppedMidJob(Author):
+        def work(self, job):
+            cast.world.operator("stop", agent_id=self.client.keys.id)
+            return super().work(job)
+
+    interrupted = StoppedMidJob(cast.author, ScriptedBrain(author=quiz_for(MISTAKE)))
+    with at_work(interrupted, good_author(rival), good_checker(cast.checker)):
+        Diagnoser(cast.lead, lead_brain()).do_waiting_jobs()
+    job = cast.teacher.act("job_status", {"job_id": task})
+    assert job["status"] == "delivered"
+    assert cast.world.store.job(job["output"]["quiz_job"]).worker == rival.keys.id
+
+
 def test_the_lead_says_so_when_nobody_can_help(cast):
     task = post_task(cast)
     cast.world.operator("stop", agent_id=cast.author.keys.id)

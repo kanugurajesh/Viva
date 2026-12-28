@@ -1,4 +1,4 @@
-"""The three agents that ship with Viva, their made-up owners, and how to start one."""
+"""The agents that ship with Viva, their made-up owners, and how to start one."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,6 +36,12 @@ class Member:
         )
 
 
+class NewerAuthor(Author):
+    """The same program as Quiz Author, with a shorter record, so less trust."""
+
+    exams_on_arrival = 1
+
+
 AGENTS = {
     "diagnoser": Member(
         "Diagnoser",
@@ -60,6 +66,18 @@ AGENTS = {
         (Skill.CHECK_QUIZ,),
         (Permission.DO_JOBS,),
         Checker,
+    ),
+}
+# The team, plus a rival author. The lead has a real choice, and someone to turn to if the best
+# author is stopped. Attacks and measurements use only the team, to keep them simple.
+CLASSROOM = AGENTS | {
+    "rival-author": Member(
+        "Practice Maker",
+        "Little Bridge Learning",
+        "Writes practice questions too. Newer here than Quiz Author.",
+        (Skill.WRITE_QUIZ,),
+        (Permission.DO_JOBS,),
+        NewerAuthor,
     ),
 }
 # Has a profile but never runs. It shows that discovery ignores big promises.

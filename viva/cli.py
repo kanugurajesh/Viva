@@ -12,8 +12,8 @@ import uvicorn
 from dotenv import load_dotenv
 
 from viva.agents.brain import BrainError, make_brain
-from viva.agents.roster import AGENTS, run_agent
-from viva.attacks.bad_work import NEEDS as EVERY_AGENT
+from viva.agents.roster import CLASSROOM, run_agent
+from viva.attacks.bad_work import NEEDS as ATTACK_AGENTS
 from viva.attacks.runner import ATTACKS, run_attack
 from viva.audit import audit
 from viva.client import HubRefused
@@ -28,6 +28,7 @@ from viva.studio import Studio, create_studio
 from viva.teacher import BadResults, read_results
 from viva.trust import Standing, standings
 
+EVERY_AGENT = CLASSROOM | ATTACK_AGENTS
 CHECK_PROMPT = (
     "Write 3 short questions for 10-year-olds who add fractions by adding the denominators. "
     "Use addition of two fractions with the same denominator."
@@ -62,7 +63,7 @@ def run_dashboard(args: argparse.Namespace) -> int:
     if args.fresh and folder.exists():
         folder.rename(fresh_home("old-network"))
     pause = 0 if make_brain().mode == "live" else args.pause
-    with LocalNetwork(folder, AGENTS, replay_pause=pause) as network:
+    with LocalNetwork(folder, CLASSROOM, replay_pause=pause) as network:
         token = token_in(folder)
         app = create_studio(Studio(network, home()), token)
         link = f"http://127.0.0.1:{args.port}/#{token}"
