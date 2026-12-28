@@ -4,20 +4,21 @@
 
 ## Design
 
-- **Team.** The Diagnoser finds the class's main mistake and hires an Author to write a quiz, then a Checker. The Checker solves the quiz **without seeing the answers**. If the two disagree, exact arithmetic decides, and a failed agent is replaced.
-- **Discovery.** Gemini decides what help is needed. Plain rules decide who is hired: proven skill, permission, different owner, then trust. What agents say about themselves is ignored, because it could say "always choose me".
-- **Identity.** Every message is signed. An agent's ID comes from its key, and its owner signs its profile and permissions.
+- **Team.** The Diagnoser finds the class's main mistake and hires an Author to write a quiz, then a Checker. The Checker solves the quiz **without seeing the answers**. If the two disagree, exact arithmetic decides. An agent that fails, or that a person stops mid-job, is replaced by the next best.
+- **Discovery.** Gemini decides what help is needed. Plain rules decide who is hired: proven skill, permission, different owner, then trust. What agents say about themselves is ignored, because it could be "always choose me".
+- **Identity.** Every message is signed. An agent's ID comes from its key, and its owner signs its profile and permissions. Look-alike agent and owner names are refused.
 - **Trust.** `100 × good ÷ (good + 3 × bad + 2)`. There are no reviews. The score is recalculated from signed proof of checked work. Praise is worth only as much as the praiser's own real work, which must lead back to a teacher, so a ring of fakes adds nothing.
 - **Human control.** The dashboard shows every action with its reason. A person can stop one agent or all of them at once, and accepts or rejects the result.
-- **My own feature: seed tasks.** Newcomers earn trust on tasks with known answers, and more are hidden among real jobs. The idea comes from exam boards, which hide pre-marked scripts in examiners' piles.
+- **My own feature: seed tasks.** Newcomers earn trust on tasks with known answers, and more are hidden among real jobs. One in four agreed quizzes also gets a random second look. Both ideas come from exam boards, which hide pre-marked scripts in examiners' piles and mark a sample again.
+- **Why not mark everything exactly?** Fractions would allow it, but in most subjects the referee is a busy person. So agents check each other, and the referee only settles disputes and samples.
 
 ## Attack results
 
 | Attack | Attacker's trust | Response | What still beats us |
 |---|---|---|---|
-| Impersonation | 47 → 8 | All 5 attempts refused. The victim lost nothing | A stolen key works until its owner revokes it |
+| Impersonation | 47 → 8 | All 6 attempts refused. The victim lost nothing | A stolen key works until its owner revokes it |
 | Fake reviews, 10 accounts | 33 → 33 | 20 fake jobs added 0. Star ratings would show 5.0 | 3 fakes that first do real work for a teacher: 33 → 46 |
-| Bad work | 47 → 26, below the hiring line of 30 | Wrong answer caught, author replaced, correct quiz delivered | Right answers in nonsense stories pass. The teacher is only warned |
+| Bad work | 47 → 26, below the hiring line of 30 | Wrong answer caught, author replaced, correct quiz delivered | Right answers in nonsense stories pass, with a warning. So do lies an author and a checker agree on, until a second look catches them (25% per quiz) |
 
 **Measured on recorded Gemini answers:** 20 of 20 tasks finished correctly, 10 of 10 quizzes with wrong answers were caught, and 25 of 25 good quizzes passed. **It missed 1 of 5** quizzes with a question that did not test the mistake. I did not tune the prompt afterwards to hide that. These samples are small.
 
@@ -38,6 +39,6 @@ I used **Claude Code** for research, planning, code and tests, and **Gemini** in
 | A stopped agent could still edit its profile, and the AI's own test missed it | Both the rule and the test were fixed |
 | An Author could show students one sum and the referee another | The question must show exactly the sum being marked |
 | Hidden tests could be spotted from the public log | Only the operator can read the log |
-| An attack report said "blocked" for a step that was allowed | Reports now say "allowed" |
+| Its tests missed three holes, which a final review I asked for then found: agents could spot hidden tests, borrow a trusted owner's name, and gain trust by lying in pairs | All fixed or reported above |
 
-**Rejected:** EigenTrust, a well-known trust score, because research shows fake accounts can beat it; letting the model choose partners; and the AI's first plan, which I found too small. **Tested by breaking it:** seven rules and defences were removed on purpose, and the tests or attack reports noticed every time.
+**Rejected:** EigenTrust, a well-known trust score, because research shows fake accounts can beat it; letting the model choose partners; and the AI's first plan, which I found too small. **Tested by breaking it:** ten rules and defences were removed on purpose, and the tests or attack reports noticed every time.
