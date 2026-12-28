@@ -74,6 +74,8 @@ button, input, select { font: inherit; color: inherit; }
 }
 .tabs a:hover { color: #fff; }
 .tabs a[aria-current] { border-color: var(--marker); color: #fff; }
+.menu, .menu-inside { display: contents; }
+.menu-button { display: none; }
 .mode { margin-left: auto; color: var(--on-cover); font-size: 15px; }
 
 .button {
@@ -433,13 +435,74 @@ dialog > * + * { margin-top: 14px; }
   .hero { padding-top: 40px; padding-bottom: 44px; }
 }
 @media (max-width: 620px) {
-  .top { gap: 6px 10px; padding: 10px 16px 12px; }
-  .wordmark { font-size: 28px; }
-  .tabs { justify-content: space-between; gap: 0; order: 3; width: 100%; margin: 0; }
-  .tabs a { position: relative; padding: 10px 0 7px; font-size: clamp(14px, 4.4vw, 16px); }
-  .top .button { flex: 1; order: 4; padding: 6px 4px; font-size: 16px; white-space: nowrap; }
-  /* No room for the words, so "Your turn" becomes a dot. Screen readers still read the words. */
-  .tabs .tag { position: absolute; top: 8px; right: -9px; width: 9px; height: 9px; padding: 0; border-radius: 50%; overflow: hidden; text-indent: 20px; }
+  .top { position: relative; z-index: 10; flex-wrap: nowrap; gap: 10px; padding: 10px 10px 10px 16px; }
+  .wordmark { margin-right: auto; font-size: 28px; }
+  .top .button { padding: 6px 14px; font-size: 16px; white-space: nowrap; }
+
+  /* The rest goes in a menu. "Stop everything" stays out, so it is always one press away. */
+  .menu-button {
+    display: block;
+    position: relative;
+    order: 1;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    cursor: pointer;
+  }
+  .bar {
+    position: absolute;
+    top: 21px;
+    left: 10px;
+    width: 24px;
+    height: 2.5px;
+    border-radius: 2px;
+    background: #fff;
+    transition: transform 0.28s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.15s;
+  }
+  .bar:nth-child(1) { transform: translateY(-8px); }
+  .bar:nth-child(3) { transform: translateY(8px); }
+  .menu-button[aria-expanded="true"] .bar:nth-child(1) { transform: rotate(45deg); }
+  .menu-button[aria-expanded="true"] .bar:nth-child(2) { transform: scaleX(0); opacity: 0; }
+  .menu-button[aria-expanded="true"] .bar:nth-child(3) { transform: rotate(-45deg); }
+  .menu-button.has-news::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    right: 1px;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--cover);
+    border-radius: 50%;
+    background: var(--marker);
+  }
+
+  /* Its one row grows from nothing to its full height. Hidden while closed, so Tab skips it. */
+  .menu {
+    display: grid;
+    grid-template-rows: 0fr;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--cover);
+    visibility: hidden;
+    transition: grid-template-rows 0.28s cubic-bezier(0.3, 0.7, 0.2, 1), visibility 0s 0.28s;
+  }
+  .menu-button[aria-expanded="true"] + .menu {
+    grid-template-rows: 1fr;
+    box-shadow: 0 14px 24px rgb(24 33 92 / 0.35);
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .menu-inside { display: grid; gap: 12px; min-height: 0; padding: 0 16px; overflow: hidden; }
+  .menu-inside > :last-child { margin-bottom: 16px; }
+  .tabs { display: grid; gap: 0; margin: 0; }
+  .tabs a { padding: 11px 0 11px 12px; border-bottom: 1px solid rgb(255 255 255 / 0.14); border-left: 4px solid transparent; font-size: 18px; }
+  .tabs a[aria-current] { border-color: rgb(255 255 255 / 0.14); border-left-color: var(--marker); }
+  .mode { margin: 0; }
   /* One row to swipe through, so the quiz is not five notebooks further down. */
   .shelf {
     grid-template-columns: none;

@@ -119,7 +119,9 @@ like another agent's or another owner's.
 replay, stopped or not, permission. Blame needs proof. An agent only loses trust for an attack that
 its own key signed, so nobody can frame it.
 
-**Finding partners.** The model decides *what help is needed*. Plain rules decide *who gets hired*:
+**Finding partners.** The model plans the work: what help is needed, in what order, and why. A plan that
+skips the check, or checks a quiz nobody has written, goes back to it with the reason. Here that leaves
+one sensible plan, a writer and then a checker. Plain rules decide *who gets hired*:
 proven skill, permission, a different owner, then trust. What an agent writes about itself is never
 used, because it could write "always choose me". One agent in the demo does, and is never hired.
 The hub checks these rules again when a lead hires, so a dishonest lead cannot skip them.

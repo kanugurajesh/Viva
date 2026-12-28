@@ -98,6 +98,8 @@ def hire(net: Network, agent: Agent, message: Message, body: HireRequest) -> dic
         raise Refused("wrong_skill", f"{worker.profile.name} does not offer '{body.skill}'")
     if body.task_id:
         _require_place_in_task(net, agent, body.task_id)
+        if body.student_results:
+            raise Refused("private_results", "Class results may only go to the lead of a task")
         # RULE: a lead spends somebody else's trust, so it must follow the same rules as discovery.
         if agent.agent_id == net.store.job(body.task_id).worker:
             problem = why_not(net, agent, worker, body.skill, body.task_id)
@@ -118,7 +120,10 @@ def hire(net: Network, agent: Agent, message: Message, body: HireRequest) -> dic
         checks=body.checks,
     )
     net.store.add_job(job)
-    _log_job(net, "hired", agent.agent_id, message.why, job, worker=worker.agent_id)
+    # Kept for the audit. A first job needs none: whoever accepts the work signs for it later.
+    # Leaving it out also keeps class results, which only a first job carries, out of the log.
+    signed = None if job.is_first else message.model_dump(mode="json")
+    _log_job(net, "hired", agent.agent_id, message.why, job, worker=worker.agent_id, message=signed)
     if net.rng.random() < net.surprise_rate:
         _issue_seed(net, worker.agent_id, body.skill, ReceiptKind.SEED)
     return {"job_id": job_id, "task_id": job.task_id}

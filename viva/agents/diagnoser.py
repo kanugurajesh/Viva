@@ -12,6 +12,7 @@ from viva.referee import WRONG_METHODS
 
 PARTNER_TIMEOUT_SECONDS = 240
 MAX_HIRES = 6
+MAX_PLANS = 3
 
 DIAGNOSE_PROMPT = """You are a maths teacher looking for the ONE main mistake behind a class's
 wrong answers. These are the possible mistakes:
@@ -57,6 +58,21 @@ class Plan(BaseModel):
     steps: list[Step] = Field(min_length=1, max_length=4)
 
 
+def plan_problem(skills: list[Skill]) -> str | None:
+    """Why the network would not allow this plan, or None if it would."""
+    if Skill.DIAGNOSE_CLASS in skills:
+        return "You have already found the mistake, so do not hire anyone to find it."
+    if skills.count(Skill.WRITE_QUIZ) != 1:
+        return "The teacher needs one quiz, so plan write_quiz exactly once."
+    if skills[0] is Skill.CHECK_QUIZ:
+        return "There is no quiz to check until somebody has written one."
+    if Skill.CHECK_QUIZ not in skills:
+        return "The quiz would reach students without a check."
+    if skills.count(Skill.CHECK_QUIZ) > 1:
+        return "A quiz is settled by its first check, so plan check_quiz once."
+    return None
+
+
 class Diagnoser(Worker):
     skill = Skill.DIAGNOSE_CLASS
 
@@ -75,31 +91,41 @@ class Diagnoser(Worker):
     # Leading the team
 
     def lead_team(self, task_id: str, brief: DiagnoseBrief, mistake: Misconception) -> str:
-        """Hire an author and a checker, replacing whoever fails, until a quiz passes."""
-        plan = self.brain.ask("planner", self.plan_prompt(brief.goal, mistake), Plan)
-        reasons = {step.skill: step.why for step in plan.steps}
-        missing = {Skill.WRITE_QUIZ, Skill.CHECK_QUIZ} - set(reasons)
-        if missing:
-            raise CannotDo(f"My plan forgot a step: {', '.join(sorted(missing))}")
-
+        """Work through the plan, replacing whoever fails, until a quiz has passed its check."""
+        steps = self.make_plan(brief.goal, mistake)
         quiz_brief = {"misconception": mistake, "question_count": brief.question_count}
         tried: set[str] = set()
+        position = 0
         quiz_job = None
         for _ in range(MAX_HIRES):
-            if quiz_job is None:
-                hiring = {"skill": Skill.WRITE_QUIZ, "brief": quiz_brief}
-                job = self.hire_and_wait(task_id, hiring, reasons[Skill.WRITE_QUIZ], tried)
-                quiz_job = job["job_id"] if job["status"] == "delivered" else None
+            step = steps[position]
+            if step.skill is Skill.WRITE_QUIZ:
+                hiring = {"skill": step.skill, "brief": quiz_brief}
+                job = self.hire_and_wait(task_id, hiring, step.why, tried)
+                if job["status"] == "delivered":
+                    quiz_job = job["job_id"]
+                    position += 1
                 continue
-            hiring = {"skill": Skill.CHECK_QUIZ, "checks": quiz_job}
-            self.hire_and_wait(task_id, hiring, reasons[Skill.CHECK_QUIZ], tried)
+            self.hire_and_wait(task_id, {"skill": step.skill, "checks": quiz_job}, step.why, tried)
             status = self.client.act("job_status", {"job_id": quiz_job})["status"]
             if status == "passed":
                 return quiz_job
             if status != "delivered":
                 self.say("the quiz failed its check, so I am hiring another author")
-                quiz_job = None
+                position -= 1
         raise CannotDo("I could not get a checked quiz after several tries")
+
+    def make_plan(self, goal: str, mistake: Misconception) -> list[Step]:
+        """The model plans the work. A plan that cannot work goes back to it with the reason."""
+        prompt = self.plan_prompt(goal, mistake)
+        for _ in range(MAX_PLANS):
+            steps = self.brain.ask("planner", prompt, Plan).steps
+            problem = plan_problem([step.skill for step in steps])
+            if problem is None:
+                return steps
+            self.say(f"my plan will not work: {problem}")
+            prompt = f"{self.plan_prompt(goal, mistake)}\nYour last plan cannot work: {problem}"
+        raise CannotDo(f"I could not make a plan that works. {problem}")
 
     def hire_and_wait(
         self, task_id: str, hiring: dict[str, Any], why: str, tried: set[str]

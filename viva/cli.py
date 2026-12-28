@@ -15,7 +15,6 @@ from viva.agents.brain import BrainError, make_brain
 from viva.agents.roster import CLASSROOM, run_agent
 from viva.attacks.bad_work import NEEDS as ATTACK_AGENTS
 from viva.attacks.runner import ATTACKS, run_attack
-from viva.audit import audit
 from viva.client import HubRefused
 from viva.demo import demo
 from viva.evaluate import evaluate, save_results
@@ -139,17 +138,13 @@ def control(args: argparse.Namespace) -> int:
 
 def verify_record(args: argparse.Namespace) -> int:
     """Check the hub's whole record independently, then show every score it leads to."""
-    events = operator().events()
     last_seen_file = (home() if "VIVA_HUB" in os.environ else dashboard_network()) / "last_verified"
     last_seen = last_seen_file.read_text() if last_seen_file.exists() else None
-    problems = audit(events, last_seen)
+    events, problems = operator().check_record(last_seen)
     receipts = [to_receipt(e.data["receipt"]) for e in events if e.kind == "receipt"]
     trust = standings(receipts)
     for agent in operator().agents():
-        score = trust.get(agent["agent_id"], Standing()).score
-        print(f"  {score:>3}  {agent['name']}")
-        if score != agent["score"]:
-            problems.append(f"{agent['name']} is shown as {agent['score']}, not {score}")
+        print(f"  {trust.get(agent['agent_id'], Standing()).score:>3}  {agent['name']}")
     for problem in problems:
         print(f"PROBLEM: {problem}", file=sys.stderr)
     if problems:

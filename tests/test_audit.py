@@ -6,9 +6,10 @@ from dataclasses import replace
 import pytest
 from scripted import Cast, do_job, spoil
 
-from viva.audit import audit
+from viva.audit import audit, score_problems
 from viva.hub.store import FIRST_HASH
 from viva.models import Skill
+from viva.samples import sample_class
 
 
 @pytest.fixture
@@ -41,6 +42,73 @@ def rewrite(events, choose, change):
         result.append(event)
     assert done
     return result
+
+
+def test_a_colleagues_praise_cannot_be_recorded_as_a_teachers(world, events):
+    """A teacher's praise is worth more, and this teacher did accept the task."""
+
+    def lie(data):
+        teacher = world.store.agent(data["evidence"][1]["sender"])
+        assert teacher.is_teacher
+        data["receipt"].update(
+            requester=teacher.agent_id, requester_owner=teacher.owner, requester_is_teacher=True
+        )
+
+    def by_colleague(r):
+        return r["kind"] == "job" and r["passed"] and not r["requester_is_teacher"]
+
+    assert "never signed this hire" in audit(rewrite(events, by_colleague, lie))[0]
+
+
+def test_praise_from_a_fake_cannot_be_recorded_as_a_teachers(world):
+    cast = Cast(world)
+    fakes = [
+        cast.agent(name, Skill.DIAGNOSE_CLASS, ["hire_agents", "read_class_results", "do_jobs"])
+        for name in ("Fake Boss", "Fake Worker")
+    ]
+    honest_teacher = cast.teacher
+    brief = {"goal": "x", "wants_quiz": False}
+    rows = [row.model_dump() for row in sample_class(0)[1]]
+    body = {"worker": fakes[1].keys.id, "skill": Skill.DIAGNOSE_CLASS, "brief": brief}
+    task = fakes[0].act("hire", body | {"student_results": rows})["task_id"]
+    do_job(fakes[1], task)
+    fakes[0].act("accept_work", {"job_id": task, "accepted": True})
+    teacher = world.store.agent(honest_teacher.keys.id)
+    lie = {
+        "requester": teacher.agent_id,
+        "requester_owner": teacher.owner,
+        "requester_is_teacher": True,
+    }
+    forged = rewrite(
+        world.store.events(),
+        lambda r: r["kind"] == "job",
+        lambda data: data["receipt"].update(lie),
+    )
+    assert "accepted by somebody other than the requester" in audit(forged)[0]
+
+
+def test_a_score_that_does_not_match_its_receipts_is_caught(world, events):
+    agents = world.http.get("/agents").json()
+    assert score_problems(events, agents) == []
+    agents[1]["score"] = 99
+    assert "is shown as 99, not" in score_problems(events, agents)[0]
+
+
+def test_class_results_never_enter_the_record(world, events):
+    assert "Student 01" not in str(events)
+
+
+def test_a_record_from_an_older_version_is_explained(events):
+    old = [
+        replace(e, data={k: v for k, v in e.data.items() if k != "signed_profile"}) for e in events
+    ]
+    previous, rebuilt = FIRST_HASH, []
+    for event in old:
+        event = replace(event, previous_hash=previous)
+        event = replace(event, hash=event.digest())
+        previous = event.hash
+        rebuilt.append(event)
+    assert "older version" in audit(rebuilt)[0]
 
 
 def test_an_honest_history_passes(events):
@@ -85,6 +153,16 @@ def test_removing_the_newest_entries_is_caught_by_the_next_audit(events):
             lambda r: r["kind"] == "job" and r["requester_is_teacher"],
             lambda data: data["receipt"].update(requester="id_fake_teacher"),
             "never approved as a teacher",
+        ),
+        (
+            lambda r: r["kind"] == "job" and r["passed"] and r["requester_is_teacher"],
+            lambda data: data["evidence"].pop(1),
+            "nobody signed to accept",
+        ),
+        (
+            lambda r: r["passed"],
+            lambda data: data["receipt"].update(worker_owner="0" * 64),
+            "names the wrong owner",
         ),
     ],
 )

@@ -21,7 +21,6 @@ from viva.agents.brain import make_brain
 from viva.agents.roster import BOASTER, CLASSROOM, load_keys
 from viva.attacks import lab
 from viva.attacks.runner import run_attack
-from viva.audit import audit
 from viva.client import HubClient, HubRefused
 from viva.hub.store import Event, JobStatus, to_receipt
 from viva.launch import LaunchError, LocalNetwork
@@ -278,10 +277,10 @@ def create_studio(studio: Studio, token: str) -> FastAPI:
 
     @app.get("/api/record", dependencies=guarded)
     def record() -> dict[str, Any]:
-        """Check the whole history from its signatures."""
-        events = operator.events()
+        """Check the whole history from its signatures, and every score on show."""
+        events, problems = operator.check_record()
         receipts = sum(event.kind == "receipt" for event in events)
-        return {"problems": audit(events), "entries": len(events), "receipts": receipts}
+        return {"problems": problems, "entries": len(events), "receipts": receipts}
 
     @app.get("/api/classes", dependencies=guarded)
     def classes() -> list[dict[str, Any]]:

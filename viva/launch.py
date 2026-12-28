@@ -12,6 +12,7 @@ from pathlib import Path
 import httpx
 
 from viva.agents.roster import TEACHER, Member, load_keys
+from viva.audit import audit, score_problems
 from viva.client import HubClient
 from viva.hub.store import Event
 from viva.trust import HIRING_LINE
@@ -51,6 +52,14 @@ class Operator:
 
     def agents(self) -> list[dict]:
         return self.http.get("/agents").raise_for_status().json()
+
+    def check_record(self, last_seen: str | None = None) -> tuple[list[Event], list[str]]:
+        """The whole record, and every problem in it or in the scores on show."""
+        events, agents = self.events(), self.agents()
+        # An entry may land between those two requests. Then the scores belong to a newer record.
+        while newer := self.events(after=events[-1].seq if events else 0):
+            events, agents = events + newer, self.agents()
+        return events, audit(events, last_seen) + score_problems(events, agents)
 
     def names(self) -> dict[str, str]:
         return {agent["agent_id"]: agent["name"] for agent in self.agents()}

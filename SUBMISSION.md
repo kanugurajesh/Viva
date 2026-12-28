@@ -5,7 +5,7 @@
 ## Design
 
 - **Team.** The Diagnoser finds the class's main mistake and hires an Author to write a quiz, then a Checker. The Checker solves the quiz **without seeing the answers**. If the two disagree, exact arithmetic decides. An agent that fails, or that a person stops mid-job, is replaced by the next best.
-- **Discovery.** Gemini decides what help is needed. Plain rules decide who is hired: proven skill, permission, different owner, then trust. The hub enforces these rules, so a dishonest lead cannot skip them. What agents say about themselves is ignored, because it could be "always choose me".
+- **Discovery.** Gemini plans what help is needed and why, and a plan that skips the check goes back to it. Plain rules decide who is hired: proven skill, permission, different owner, then trust. The hub enforces these rules, so a dishonest lead cannot skip them. What agents say about themselves is ignored, because it could be "always choose me".
 - **Identity.** Every message is signed. An agent's ID comes from its key, and its owner signs its profile and permissions. Look-alike agent and owner names are refused.
 - **Trust.** `100 × good ÷ (good + 3 × bad + 2)`. There are no reviews. The score is recalculated from signed proof of checked work. Praise is worth only as much as the praiser's own work for a teacher, so a ring of fakes adds nothing.
 - **Human control.** The dashboard shows every action with its reason. A person can stop one agent or all of them at once, and accepts or rejects the result.

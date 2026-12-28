@@ -13,6 +13,7 @@ const TITLES = { home: "Viva", classroom: "Classroom, Viva", lab: "Attack lab, V
 const find = (id) => document.getElementById(id);
 const stopAll = find("stop-all");
 const notice = find("notice");
+const menuButton = find("menu-button");
 let lastSeen = 0;
 let networkStopped = false;
 let connectionLost = false;
@@ -48,7 +49,10 @@ async function refresh() {
   stopAll.classList.toggle("stop", !networkStopped);
   stopAll.classList.toggle("go", networkStopped);
   renderIfChanged(find("agents"), { agents: state.agents, hiring_line: state.hiring_line, network_stopped: state.network_stopped }, (data) => notebooks(data, act));
-  find("your-turn").hidden = state.task?.status !== "delivered";
+  const yourTurn = state.task?.status === "delivered";
+  find("your-turn").hidden = !yourTurn;
+  menuButton.classList.toggle("has-news", yourTurn);
+  menuButton.setAttribute("aria-label", yourTurn ? "Menu. It is your turn in the Classroom" : "Menu");
   showTask(state, act);
   await updateLab(state);
 }
@@ -65,6 +69,11 @@ async function keepUpToDate() {
   setTimeout(keepUpToDate, REFRESH_MS);
 }
 
+// Only phones show the menu button. Wider screens always show what is in the menu.
+function openMenu(open) {
+  menuButton.setAttribute("aria-expanded", String(open));
+}
+
 function showView() {
   const asked = location.hash.slice(1);
   const name = asked in TITLES ? asked : "home";
@@ -78,11 +87,24 @@ function showView() {
 }
 
 stopAll.addEventListener("click", () => act(() => post(networkStopped ? "resume" : "stop")));
+menuButton.addEventListener("click", () => openMenu(menuButton.getAttribute("aria-expanded") !== "true"));
+document.querySelector(".top").addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || menuButton.getAttribute("aria-expanded") !== "true") return;
+  openMenu(false);
+  menuButton.focus();
+});
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".top")) openMenu(false);
+});
+// Also when the link leads to the page already on show, which changes no hash.
+find("menu").addEventListener("click", (event) => {
+  if (event.target.closest("a, button")) openMenu(false);
+});
 find("check-record").addEventListener("click", () =>
   act(async () => {
     const { problems, entries, receipts } = await get("record");
     if (problems.length) throw new Error(`The record has problems. ${problems.join(". ")}`);
-    queueMicrotask(() => say(`The record is sound. All ${entries} entries are unchanged, and all ${receipts} receipts are backed by valid signatures.`, true));
+    queueMicrotask(() => say(`The record is sound. All ${entries} entries are unchanged, all ${receipts} receipts are backed by signatures, and every score on show matches them.`, true));
   }),
 );
 addEventListener("hashchange", () => {

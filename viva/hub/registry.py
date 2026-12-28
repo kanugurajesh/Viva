@@ -58,7 +58,12 @@ def register(net: Network, message: Message) -> dict:
 
     store.save_agent(message.sender, key, signed)
     store.log(
-        "registered", message.sender, message.why, name=profile.name, owner=profile.owner_name
+        "registered",
+        message.sender,
+        message.why,
+        name=profile.name,
+        owner=profile.owner_name,
+        signed_profile=signed.model_dump(mode="json"),
     )
     return {"agent_id": message.sender, "status": "registered"}
 

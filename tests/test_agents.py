@@ -158,11 +158,35 @@ def test_the_lead_says_so_when_nobody_can_help(cast):
     assert cast.score(cast.lead) == before
 
 
-def test_a_plan_without_a_check_is_not_followed(cast):
+def plan(*skills):
+    return {"steps": [{"skill": skill, "why": f"We need {skill}"} for skill in skills]}
+
+
+@pytest.mark.parametrize(
+    ("bad_plan", "reason"),
+    [
+        (plan("write_quiz"), "without a check"),
+        (plan("check_quiz", "write_quiz"), "no quiz to check"),
+        (plan("check_quiz"), "one quiz"),
+        (plan("write_quiz", "write_quiz", "check_quiz"), "exactly once"),
+        (plan("write_quiz", "check_quiz", "check_quiz"), "first check"),
+        (plan("diagnose_class", "write_quiz", "check_quiz"), "already found"),
+    ],
+)
+def test_a_plan_that_cannot_work_goes_back_to_the_model(cast, bad_plan, reason):
+    task = post_task(cast)
+    brain = lead_brain([bad_plan, GOOD_PLAN])
+    with at_work(good_author(cast.author), good_checker(cast.checker)):
+        Diagnoser(cast.lead, brain).do_waiting_jobs()
+    assert reason in brain.prompts[-1]
+    assert cast.teacher.act("job_status", {"job_id": task})["status"] == "delivered"
+
+
+def test_the_lead_gives_up_when_the_model_never_plans_a_check(cast):
     post_task(cast)
-    plan = {"steps": [{"skill": "write_quiz", "why": "Practice"}]}
-    Diagnoser(cast.lead, lead_brain(plan)).do_waiting_jobs()
-    assert "forgot a step: check_quiz" in kinds(cast.world, "cancelled")[-1].why
+    Diagnoser(cast.lead, lead_brain(plan("write_quiz"))).do_waiting_jobs()
+    assert "without a check" in kinds(cast.world, "cancelled")[-1].why
+    assert len(kinds(cast.world, "hired")) == 1, "nobody is hired for a plan that cannot work"
 
 
 class ExamAuthor(Author):
@@ -218,11 +242,18 @@ def test_stopping_everything_during_an_exam_does_not_end_the_program(world, monk
     monkeypatch.setattr(worker_module, "PAUSE_SECONDS", 0.01)
     monkeypatch.setattr(worker_module, "POLL_SECONDS", 0.01)
 
+    done = threading.Event()
+
     class Interrupted(ExamAuthor):
         def work(self, job):
             if len(self.results) == 4:
                 world.operator("stop")
             return super().work(job)
+
+        def take_turn(self):
+            if done.is_set():
+                raise SystemExit
+            super().take_turn()
 
         def say(self, text):
             if "network_stopped" in text:
@@ -230,14 +261,20 @@ def test_stopping_everything_during_an_exam_does_not_end_the_program(world, monk
 
     client = HubClient(world.http, KeyPair())
     author = Interrupted(client, ["right"] * 4)
-    program = threading.Thread(
-        target=author.run_forever, args=[world.profile(client.keys)], daemon=True
-    )
+
+    def run():
+        with suppress(SystemExit):
+            author.run_forever(world.profile(client.keys))
+
+    program = threading.Thread(target=run)
     program.start()
     deadline = time.monotonic() + 5
     while not author.proven and time.monotonic() < deadline:
         time.sleep(0.02)
-    assert program.is_alive()
+    survived = program.is_alive()
+    done.set()
+    program.join()
+    assert survived
     assert client.my_score() >= 33
 
 

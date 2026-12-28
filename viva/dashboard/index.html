@@ -13,14 +13,21 @@
   <body>
     <header class="top">
       <a class="wordmark" href="#home">Viva</a>
-      <nav class="tabs" aria-label="Pages">
-        <a href="#home" data-view="home">Home</a>
-        <a href="#classroom" data-view="classroom">Classroom <span class="tag" id="your-turn" hidden>Your turn</span></a>
-        <a href="#lab" data-view="lab">Attack lab</a>
-        <a href="#guide" data-view="guide">How to use</a>
-      </nav>
-      <p class="mode" id="mode"></p>
-      <button type="button" class="button quiet" id="check-record">Check the record</button>
+      <button type="button" class="menu-button" id="menu-button" aria-label="Menu" aria-expanded="false" aria-controls="menu">
+        <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+      </button>
+      <div class="menu" id="menu">
+        <div class="menu-inside">
+          <nav class="tabs" aria-label="Pages">
+            <a href="#home" data-view="home">Home</a>
+            <a href="#classroom" data-view="classroom">Classroom <span class="tag" id="your-turn" hidden>Your turn</span></a>
+            <a href="#lab" data-view="lab">Attack lab</a>
+            <a href="#guide" data-view="guide">How to use</a>
+          </nav>
+          <p class="mode" id="mode"></p>
+          <button type="button" class="button quiet" id="check-record">Check the record</button>
+        </div>
+      </div>
       <button type="button" class="button stop" id="stop-all">Stop everything</button>
     </header>
 
@@ -162,7 +169,7 @@
             <li><h3>Stop an agent while it works</h3><p>Press Stop on Quiz Author while it writes. The Diagnoser hires Practice Maker to finish the job.</p></li>
             <li><h3>See how trust was earned</h3><p>Press the red number on any notebook. It lists every piece of checked work behind the score.</p></li>
             <li><h3>Spoil a quiz yourself</h3><p>In the <a href="#lab">Attack lab</a>, change some right answers to wrong ones and see whether the Checker notices.</p></li>
-            <li><h3>Check the record</h3><p>This button is at the top of every page. It tests that nobody has changed the history, and works out every score again.</p></li>
+            <li><h3>Check the record</h3><p>This button is at the top of every page, or in the menu on a phone. It tests that nobody has changed the history, and works out every score again.</p></li>
           </ul>
         </section>
 
