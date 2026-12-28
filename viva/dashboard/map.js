@@ -6,6 +6,7 @@ import { h, svg } from "./dom.js";
 
 const HEIGHT = 400;
 const NARROWEST = 620;
+const BENDS = [16, -60, 60, -110, 110];
 const FEW = 8; // with more than this in the ring, names would overlap
 let mapsDrawn = 0;
 const TICK = "M-11 1 L-4 9 L12 -9";
@@ -91,8 +92,11 @@ function line(link, places, name, prefix) {
   const [from, to] = [places.get(link.from), places.get(link.to)];
   const [dx, dy] = [to.x - from.x, to.y - from.y];
   const length = Math.hypot(dx, dy) || 1;
-  // A slight bend, so that two agents who hired each other get two lines.
-  const bend = { x: (from.x + to.x) / 2 - (dy / length) * 16, y: (from.y + to.y) / 2 + (dx / length) * 16 };
+  // A slight bend, so that two agents who hired each other get two lines. It bends further if it
+  // would run behind somebody else, and look as if they did the hiring.
+  const others = [...places.values()].filter((place) => place !== from && place !== to);
+  const bends = BENDS.map((by) => ({ x: (from.x + to.x) / 2 - (dy / length) * by, y: (from.y + to.y) / 2 + (dx / length) * by }));
+  const bend = bends.find((through) => isClear(from, through, to, others)) ?? bends[0];
   const start = towards(from, bend, from.r + 2);
   const end = towards(to, bend, to.r + 9);
   const kind = kindOf(link);
@@ -102,6 +106,15 @@ function line(link, places, name, prefix) {
     { class: `link ${kind}`, d: `M${start} Q${bend.x},${bend.y} ${end}`, "marker-end": room && `url(#${prefix}-${kind})` },
     svg("title", {}, `${name[link.from]} hired ${name[link.to]}. ${outcome(link)}`),
   );
+}
+
+// Does this curve stay away from everybody else?
+function isClear(from, bend, to, others) {
+  for (let t = 0.05; t < 1; t += 0.05) {
+    const at = (axis) => (1 - t) ** 2 * from[axis] + 2 * t * (1 - t) * bend[axis] + t ** 2 * to[axis];
+    if (others.some((other) => Math.hypot(at("x") - other.x, at("y") - other.y) < other.r + 8)) return false;
+  }
+  return true;
 }
 
 function towards(from, to, distance) {

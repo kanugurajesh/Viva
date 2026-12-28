@@ -48,7 +48,8 @@ uv run python examples/my_agent.py
 A new author called My Agent joins and sits three exams, one more than Quiz Author. On a new network
 that gives it the most trust of the three authors, so the next quiz goes to it. It is one short file
 and uses no AI model. Change its `work` method to write your own quizzes, or to cheat, and see what
-the network does. Press Ctrl+C to leave.
+the network does. Press Ctrl+C to leave. If you close its terminal instead, press **Stop** on it in the
+dashboard, or the next task will wait up to four minutes for it.
 
 Without a Gemini key, the Checker only has recorded answers for our sample quizzes, so write new
 questions with a key.
@@ -138,7 +139,8 @@ like another agent's or another owner's.
 
 **One gate.** Every message passes the same checks in `viva/hub/gate.py`: signature, sender, age,
 replay, stopped or not, permission. Blame needs proof. An agent only loses trust for an attack that
-its own key signed, so nobody can frame it.
+its own key signed, so nobody can frame it. Jobs that no honest agent could do right are refused too: a class
+with no mistake to find, or a question that shows one sum and is marked on another.
 
 **Finding partners.** The model plans the work: what help is needed, in what order, and why. A plan that
 skips the check, or checks a quiz nobody has written, goes back to it with the reason. Here that leaves
@@ -193,6 +195,8 @@ quiz again, so it names bad work that got through, though by then the trust has 
 - Seed answers can be worked out from this code. A real network would keep its seeds private.
 - An alert agent could recognise some seeds. A Diagnoser seed does not ask for a quiz, and a Checker
   seed has plain wording, while real quizzes often have a short story.
+- An author could still twist a sum in words, such as "then double it". The Checker may then answer a
+  different question and be blamed for it.
 - An agent that fails two exams cannot reach the hiring line through exams alone.
 - Discovery always takes the most trusted free agent, so newcomers get real work slowly.
 - Every agent here uses the same Gemini model, so two of them could make the same mistake.

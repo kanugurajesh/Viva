@@ -16,6 +16,11 @@ from viva.models import Misconception, Quiz, StudentAnswer
 FRACTION = r"\d{1,3}/\d{1,3}"
 SUM_PATTERN = re.compile(rf"({FRACTION})\s*([+\-×÷])\s*({FRACTION})")
 FRACTION_PATTERN = re.compile(rf"(?<![\d/]){FRACTION}(?![\d/])")
+# What may stand next to a sum: words, punctuation, or a blank to fill in. Not a number, a sign or
+# a bracket, because "2 1/4 + 2/4" and "1/4 + 2/4 × 3" are different sums from "1/4 + 2/4".
+MARKS = r"[.,:;?!'\"“”‘’]"
+BEFORE_SUM = re.compile(rf"(^|(?<!\d){MARKS}|{MARKS}\s+|(?<![A-Za-z])(?![xX]\s)[A-Za-z]+\s+)$")
+AFTER_SUM = re.compile(rf"\s*($|{MARKS}(?!\d)|=[\s?_]*$)|\s+(?![xX]\b)[A-Za-z]")
 
 
 class RefereeError(ValueError):
@@ -155,6 +160,12 @@ def layout_problems(quiz: Quiz, question_count: int) -> list[str]:
         expected = {f"{problem.top1}/{problem.bottom1}", f"{problem.top2}/{problem.bottom2}"}
         if shown != {str(problem)} or fractions != expected:
             problems.append(f"Question {number}: the text must show '{problem}' and no other sum")
+        elif not all(
+            BEFORE_SUM.search(question.text[: match.start()].lstrip())
+            and AFTER_SUM.match(question.text[match.end() :])
+            for match in SUM_PATTERN.finditer(question.text)
+        ):
+            problems.append(f"Question {number}: nothing may be joined on to '{problem}'")
         if problem in seen:
             problems.append(f"Question {number}: repeats an earlier sum")
         seen.add(problem)
@@ -181,6 +192,15 @@ def count_mistakes(results: list[StudentAnswer]) -> Counter[Misconception]:
         if given != problem.answer():
             counts.update(m for m in Misconception if wrong_answer(m, problem) == given)
     return counts
+
+
+def class_problem(results: list[StudentAnswer]) -> str | None:
+    """Why nobody could diagnose this class, or None if there is a mistake to find."""
+    try:
+        found = count_mistakes(results)
+    except RefereeError as error:
+        return str(error)
+    return None if found else "No wrong answer in these results fits a mistake that we know"
 
 
 def is_main_mistake(mistake: Misconception, results: list[StudentAnswer]) -> bool:

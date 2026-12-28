@@ -37,7 +37,8 @@ I used **Claude Code** for research, planning, code and tests, and **Gemini** in
 |---|---|
 | Its first trust design let fakes that passed a seed task vouch for each other | Seed tasks no longer let an agent vouch |
 | A stopped agent could still edit its profile, and the AI's own test missed it | Both the rule and the test were fixed |
-| An Author could show students one sum and the referee another | The question must show exactly the sum being marked |
+| An Author could show students one sum and the referee another. The first fix still let `2 1/4 + 1/4` pass as `1/4 + 1/4`, so an honest Checker lost trust | The question must show exactly the sum being marked, with nothing joined on |
+| A stranger could post a class with no mistakes, reject any answer, and ruin the Diagnoser's trust: 43 to 12 in three tries | The hub refuses class results with no mistake to find |
 | Hidden tests could be spotted from the public log | Only the operator can read the log |
 | One real job's credit could be passed around 50 fakes, lifting trust from 50 to 82. Stopping the network during exams ended every agent | Only work done for a teacher lets an agent vouch. Agents now wait, and retry exams |
 | Its tests missed three holes, which a final review I asked for then found: agents could spot hidden tests, borrow a trusted owner's name, and gain trust by lying in pairs | All fixed or reported above |

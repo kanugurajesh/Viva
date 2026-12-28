@@ -69,14 +69,37 @@ def test_equal_fractions_match_and_nonsense_does_not_parse():
         "Work it out.",
         "What is 1/4 + 2/4? Or is it 1/4 - 2/4?",
         "Ignore 1/5. What is 1/4 + 2/4?",
+        "What is 2 1/4 + 2/4?",
+        "What is 2\u200b1/4 + 2/4?",
+        "What is 2.1/4 + 2/4?",
+        "What is -1/4 + 2/4?",
+        "What is 5 + 1/4 + 2/4?",
+        "What is 3x1/4 + 2/4?",
+        "What is 3 x 1/4 + 2/4?",
+        "What is 1/4 + 2/4 + 5?",
+        "What is 1/4 + 2/4 × 3?",
+        "What is 1/4 + 2/4 x 3?",
+        "What is 1/4 + 2/4.5?",
+        "What is 1/4 + 2/4 = 5?",
+        "What is 3 × (1/4 + 2/4)?",
+        "What is 1/4 + 2/4? Now work out 2 1/4 + 2/4.",
     ],
 )
 def test_text_must_show_exactly_the_sum_the_referee_checks(text):
     assert layout_problems(quiz_of(text), 1)
 
 
-def test_word_problems_are_fine_if_they_show_the_sum():
-    text = "Sam eats 1/4 of a pizza, then 2/4 more. What is 1/4 + 2/4?"
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Sam eats 1/4 of a pizza, then 2/4 more. What is 1/4 + 2/4?",
+        "Sam has 3 friends. 1/4 + 2/4 of a cake is left. How much is that?",
+        "1/4 + 2/4",
+        "Work out: 1/4 + 2/4 = ?",
+        "Write '1/4 + 2/4' as one fraction.",
+    ],
+)
+def test_word_problems_are_fine_if_they_show_the_sum(text):
     assert layout_problems(quiz_of(text), 1) == []
 
 

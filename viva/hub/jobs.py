@@ -24,7 +24,14 @@ from viva.models import (
     Skill,
     StudentAnswer,
 )
-from viva.referee import RefereeError, Sum, exposes, layout_problems, read_answer
+from viva.referee import (
+    RefereeError,
+    Sum,
+    class_problem,
+    exposes,
+    layout_problems,
+    read_answer,
+)
 from viva.trust import Receipt, ReceiptKind
 
 
@@ -105,6 +112,11 @@ def hire(net: Network, agent: Agent, message: Message, body: HireRequest) -> dic
             problem = why_not(net, agent, worker, body.skill, body.task_id)
             if problem:
                 raise Refused("not_eligible", f"{worker.profile.name} cannot be hired: {problem}")
+
+    # RULE: only ask what can be answered. Any diagnosis of a class with no mistakes would be
+    # "wrong", so a stranger could post one, reject the work, and ruin an honest agent.
+    if body.skill is Skill.DIAGNOSE_CLASS and (problem := class_problem(body.student_results)):
+        raise Refused("bad_results", problem[:400])
 
     job_id = seeds.new_job_id()
     brief = _make_brief(net, agent, worker, body)

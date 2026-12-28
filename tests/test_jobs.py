@@ -371,3 +371,34 @@ def test_only_a_check_counts_as_a_check(cast):
     cast.finish(task, mistake, quiz)
     receipt = next(r for r in cast.world.store.receipts() if r.receipt_id == quiz)
     assert receipt.checker == cast.checker.keys.id
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [],
+        [{"student": "A", "expression": "1/4 + 2/4", "answer": "3/4"}],
+        [{"student": "A", "expression": "hello", "answer": "3/4"}],
+    ],
+)
+def test_nobody_can_ruin_a_diagnoser_with_a_class_that_has_no_mistake(cast, rows):
+    stranger = cast.world.join("Stranger", skills=[], permissions=["hire_agents"])
+    body = {
+        "worker": cast.lead.keys.id,
+        "skill": Skill.DIAGNOSE_CLASS,
+        "brief": {"goal": "Trap", "wants_quiz": False},
+        "student_results": rows,
+    }
+    with refused("bad_results"):
+        stranger.act("hire", body)
+
+
+def test_an_author_cannot_trick_an_honest_checker_with_a_mixed_number(cast):
+    def twist(quiz):
+        first = quiz["questions"][0]
+        first["text"] = f"What is 2 {first['expression']}?"
+        return quiz
+
+    task, mistake = cast.start_task()
+    with refused("bad_delivery"):
+        do_job(cast.author, cast.hire_author(task, mistake), change=twist)
