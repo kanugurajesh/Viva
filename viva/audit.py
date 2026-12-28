@@ -36,7 +36,9 @@ def audit(events: list[Event], last_seen: str | None = None) -> list[str]:
     if last_seen and last_seen not in {event.hash for event in events}:
         return ["Entries seen in an earlier check are now missing"]
     if any(e.kind == "registered" and "signed_profile" not in e.data for e in events):
-        return ["An older version of Viva made this record. Start again with: viva up --fresh"]
+        return [
+            "An older version of Viva made this record. Start again with: uv run viva up --fresh"
+        ]
     problems = []
     known = Known()
     for event in events:

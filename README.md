@@ -32,6 +32,9 @@ uv run viva up
 Your browser opens the home page, which explains the idea, and **How to use** has a short guide. Open
 the **Classroom**, choose a class, press **Ask for a practice quiz** and watch the agents work. Accept or reject the result, and stop any agent, or all of them, whenever you like.
 
+If the page says it needs a key, run `uv run viva up` again in a second terminal. It opens the running
+dashboard with its key, which your browser then remembers.
+
 **Try this:** press **Stop** on Quiz Author while it is writing. Its late work is refused, and the
 Diagnoser hires Practice Maker, a rival with less trust, to finish the job.
 
@@ -220,6 +223,6 @@ Windows for every push.
 | `recordings/` | real Gemini answers, used when there is no key |
 
 Other commands: `viva stop`, `viva resume` and `viva verify` act on the network behind the dashboard.
-`viva up --fresh` starts again with new agents. `uv run viva --help` lists everything.
+`uv run viva up --fresh` starts again with new agents. `uv run viva --help` lists everything.
 
 The fonts are Mukta and Kalam, under the SIL Open Font License in `viva/dashboard/fonts/`.

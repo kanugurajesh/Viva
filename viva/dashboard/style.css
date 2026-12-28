@@ -235,6 +235,9 @@ a { color: var(--pen); }
 .tries { display: grid; gap: 18px; }
 .words { display: grid; gap: 14px; }
 .words dt { font-weight: 700; }
+.guide-column { display: grid; grid-template-rows: auto 1fr; gap: 24px; }
+.sheet.wide { grid-column: 1 / -1; }
+.faq { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 56px; }
 .sheet p, .sheet dd { max-width: 62ch; }
 kbd { padding: 1px 6px; border-radius: 3px; background: var(--desk); font: 600 0.95em Mukta, sans-serif; overflow-wrap: anywhere; }
 
@@ -577,7 +580,7 @@ dialog > * + * { margin-top: 14px; }
   .tabs .tag { width: auto; height: auto; padding: 1px 9px; border-radius: 3px; text-indent: 0; }
 }
 @media (max-width: 1000px) {
-  .desk, .attack, .hero, .how, .guide { grid-template-columns: minmax(0, 1fr); }
+  .desk, .attack, .hero, .how, .guide, .faq { grid-template-columns: minmax(0, 1fr); }
   .attack-brief { position: static; }
   .hero { padding-top: 40px; padding-bottom: 44px; }
 }

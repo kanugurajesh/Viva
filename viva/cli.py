@@ -53,7 +53,7 @@ def operator() -> Operator:
         return Operator(hub_url(), token_in(home()))
     address = dashboard_network() / "hub.url"
     if not address.exists():
-        raise LaunchError("No network is running. Start one with: viva up")
+        raise LaunchError("No network is running. Start one with: uv run viva up")
     return Operator(address.read_text(), token_in(dashboard_network()))
 
 
@@ -77,7 +77,7 @@ def run_dashboard(args: argparse.Namespace) -> int:
     folder = dashboard_network()
     # Checked first: a second start would take over the files that `viva stop` needs.
     if is_running(folder):
-        raise LaunchError("Viva is already running. Press Ctrl+C in its terminal to end it first")
+        return reopen_dashboard(folder, args)
     if is_listening(args.port):
         raise LaunchError(f"Port {args.port} is in use. Pick another, such as --port 8500")
     if args.fresh and folder.exists():
@@ -86,12 +86,29 @@ def run_dashboard(args: argparse.Namespace) -> int:
     with LocalNetwork(folder, CLASSROOM, replay_pause=pause) as network:
         token = token_in(folder)
         app = create_studio(Studio(network, home()), token)
-        link = f"http://127.0.0.1:{args.port}/#{token}"
-        print(f"Open the dashboard: {link}\nPress Ctrl+C here to stop everything.", flush=True)
-        if not args.no_browser:
-            webbrowser.open(link)
+        address = f"http://127.0.0.1:{args.port}/"
+        (folder / "dashboard.url").write_text(address)
+        show_link(f"{address}#{token}", args)
+        print("Press Ctrl+C here to stop everything.", flush=True)
         uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
     return 0
+
+
+def reopen_dashboard(folder: Path, args: argparse.Namespace) -> int:
+    """Viva is already running, so whoever asked again has probably lost the page or its key."""
+    address = folder / "dashboard.url"
+    if args.fresh or not address.exists():
+        raise LaunchError("Viva is already running. Press Ctrl+C in its terminal to end it first")
+    print("Viva is already running, so this opens its dashboard again.")
+    show_link(f"{address.read_text()}#{token_in(folder)}", args)
+    return 0
+
+
+def show_link(link: str, args: argparse.Namespace) -> None:
+    print(f"Open the dashboard: {link}")
+    print("The part after # is your key. Do not share it.", flush=True)
+    if not args.no_browser:
+        webbrowser.open(link)
 
 
 def run_hub(args: argparse.Namespace) -> int:
@@ -261,7 +278,7 @@ def main() -> int:
     except (BadResults, BrainError, HubRefused, LaunchError) as error:
         print(f"Error: {error}", file=sys.stderr)
     except httpx.ConnectError:
-        print("Error: the network is not running. Start it with: viva up", file=sys.stderr)
+        print("Error: the network is not running. Start it with: uv run viva up", file=sys.stderr)
     except KeyboardInterrupt:
         print("Stopped.")
     return 1

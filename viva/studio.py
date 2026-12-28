@@ -33,8 +33,8 @@ from viva.timeline import describe, mark
 from viva.trust import HIRING_LINE, Standing, standings
 
 NO_KEY = (
-    "This page needs its secret key. In the terminal where Viva is running, copy the whole link, "
-    "including the part after #, and open that."
+    "This browser does not have the dashboard's key yet. Leave Viva running, open a second "
+    "terminal in the same folder and run: uv run viva up. That opens this page again with its key."
 )
 DASHBOARD = Path(__file__).parent / "dashboard"
 RIVAL = CLASSROOM["rival-author"]

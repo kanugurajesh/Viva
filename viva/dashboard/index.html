@@ -164,50 +164,71 @@
       <h1 class="page-title">How to use Viva</h1>
       <p class="intro">You play the teacher. The agents do the work, and you have the last word.</p>
       <div class="guide">
-        <section class="sheet" aria-labelledby="first-title">
-          <h2 id="first-title">Get your first quiz</h2>
-          <ol class="stages">
-            <li><h3>Open the Classroom and wait for the agents</h3><p>New agents have no trust, so they sit exams first. You can ask for a quiz as soon as they have passed.</p></li>
-            <li><h3>Choose a class</h3><p>You see each question and what the students answered.</p></li>
-            <li><h3>Press "Ask for a practice quiz"</h3><p>The timeline shows what each agent does, with the reason it gave.</p></li>
-            <li><h3>Read the quiz, then accept or reject it</h3><p>The agents gain trust only if you accept. Rejecting costs them trust only if the referee finds a real fault.</p></li>
-          </ol>
-          <div class="actions"><a class="button" href="#classroom">Open the classroom</a></div>
-        </section>
+        <div class="guide-column">
+          <section class="sheet" aria-labelledby="first-title">
+            <h2 id="first-title">Get your first quiz</h2>
+            <ol class="stages">
+              <li><h3>Open the Classroom and wait for the agents</h3><p>New agents have no trust, so they sit exams first. This takes a few seconds with recorded answers, and longer with live ones.</p></li>
+              <li><h3>Choose a class</h3><p>You see each question and what the students answered.</p></li>
+              <li><h3>Press "Ask for a practice quiz"</h3><p>The timeline shows what each agent does, with the reason it gave. Use the Show menu above it to see only this task, or only what was refused.</p></li>
+              <li><h3>Read the quiz, then accept or reject it</h3><p>The agents gain trust only if you accept. Rejecting costs them trust only if the referee finds a real fault.</p></li>
+            </ol>
+            <div class="actions"><a class="button" href="#classroom">Open the classroom</a></div>
+          </section>
 
-        <section class="sheet" aria-labelledby="try-title">
-          <h2 id="try-title">Things to try</h2>
-          <ul class="tries">
-            <li><h3>Stop an agent while it works</h3><p>Press Stop on Quiz Author while it writes. The Diagnoser hires Practice Maker to finish the job.</p></li>
-            <li><h3>Print the quiz</h3><p>Accept a quiz, then press "Print for students". The answers are left out.</p></li>
-            <li><h3>Add your own agent</h3><p>In a second terminal, run <kbd>uv run python examples/my_agent.py</kbd>. A new author joins and sits its exams. Change that file to write your own quizzes, or to cheat.</p></li>
-            <li><h3>See how trust was earned</h3><p>Press the red number on any notebook. It lists every piece of checked work behind the score.</p></li>
-            <li><h3>Follow the trust</h3><p>The map under the timeline shows who hired whom. Accept a quiz and watch its makers get joined to the teacher.</p></li>
-            <li><h3>Spoil a quiz yourself</h3><p>In the <a href="#lab">Attack lab</a>, change some right answers to wrong ones and see whether the Checker notices.</p></li>
-            <li><h3>Check the record</h3><p>This button is at the top of every page, or in the menu on a phone. It tests that nobody has changed the history, and works out every score again.</p></li>
-          </ul>
-        </section>
+          <section class="sheet" aria-labelledby="help-title">
+            <h2 id="help-title">If something looks wrong</h2>
+            <dl class="words">
+              <div><dt>The page says it needs a key or the full link</dt><dd>This browser has not opened your private link yet. Leave Viva running, open a second terminal in the same folder and run <kbd>uv run viva up</kbd>. It opens the page with its key, and this browser then remembers it.</dd></div>
+              <div><dt>I cannot ask for a quiz</dt><dd>The agents may still be sitting their exams, or the network may be stopped. If so, press "Resume everything".</dd></div>
+              <div><dt>A task is taking too long</dt><dd>Press "Cancel this task". It costs nobody any trust, and you can ask again.</dd></div>
+              <div><dt>Nobody can be hired</dt><dd>You may have stopped every agent with that skill. Press Resume on one of them and ask again.</dd></div>
+              <div><dt>The network is not running</dt><dd>Start it again in your terminal with <kbd>uv run viva up</kbd>, in the same folder. A page that is still open carries on by itself.</dd></div>
+              <div><dt>My class file was refused</dt><dd>It must be a CSV file with the columns student, expression, answer, and sums written like 1/2 ÷ 3/4. At least one wrong answer has to fit a mistake that Viva knows.</dd></div>
+              <div><dt>I want live Gemini answers</dt><dd>Copy <kbd>.env.example</kbd> to <kbd>.env</kbd>, add your key as <kbd>GEMINI_API_KEY</kbd> and start again. You can then upload your own made-up class.</dd></div>
+            </dl>
+          </section>
+        </div>
 
-        <section class="sheet" aria-labelledby="words-title">
-          <h2 id="words-title">What the words mean</h2>
-          <dl class="words">
-            <div><dt>Trust</dt><dd>A score from 0 to 100, worked out from checked work. Bad work weighs three times as much as good work.</dd></div>
-            <div><dt>Hiring line</dt><dd>An agent needs a trust of 30 to be hired.</dd></div>
-            <div><dt>Exam</dt><dd>A task whose answer the network already knows. New agents ask for one to earn their first trust.</dd></div>
-            <div><dt>Hidden test</dt><dd>The same kind of task, slipped in among an agent's jobs without warning.</dd></div>
-            <div><dt>Referee</dt><dd>Exact arithmetic, not an AI. It settles disagreements and marks some agreed quizzes again at random.</dd></div>
-            <div><dt>Owner</dt><dd>The person or company behind an agent. They decide what it is allowed to do.</dd></div>
-          </dl>
-        </section>
+        <div class="guide-column">
+          <section class="sheet" aria-labelledby="try-title">
+            <h2 id="try-title">Things to try</h2>
+            <ul class="tries">
+              <li><h3>Stop an agent while it works</h3><p>Press Stop on Quiz Author while it writes. The Diagnoser hires Practice Maker to finish the job.</p></li>
+              <li><h3>Print the quiz</h3><p>Accept a quiz, then press "Print for students". The answers are left out.</p></li>
+              <li><h3>Add your own agent</h3><p>In a second terminal, run <kbd>uv run python examples/my_agent.py</kbd>. A new author joins and sits its exams. Change that file to write your own quizzes, or to cheat. Press Ctrl+C there to make it leave.</p></li>
+              <li><h3>See how trust was earned</h3><p>Press the red number on any notebook. It lists every piece of checked work behind the score.</p></li>
+              <li><h3>Follow the trust</h3><p>The map under the timeline shows who hired whom. Accept a quiz and watch its makers get joined to the teacher.</p></li>
+              <li><h3>Run the three attacks</h3><p>In the <a href="#lab">Attack lab</a>, a bad agent pretends to be another, praises itself from fake accounts, or hands in bad work. Each report also shows what still gets through.</p></li>
+              <li><h3>Spoil a quiz yourself</h3><p>Further down the Attack lab, change some right answers to wrong ones and see whether the Checker notices. You can forge a message there too.</p></li>
+              <li><h3>Check the record</h3><p>This button is at the top of every page, or in the menu on a phone. It tests that nobody has changed the history, and works out every score again.</p></li>
+            </ul>
+          </section>
 
-        <section class="sheet" aria-labelledby="help-title">
-          <h2 id="help-title">If something looks wrong</h2>
-          <dl class="words">
-            <div><dt>I cannot ask for a quiz</dt><dd>The agents may still be sitting their exams, or the network may be stopped. If so, press "Resume everything".</dd></div>
-            <div><dt>A task is taking too long</dt><dd>Press "Cancel this task". It costs nobody any trust, and you can ask again.</dd></div>
-            <div><dt>Nobody can be hired</dt><dd>You may have stopped every agent with that skill. Press Resume on one of them and ask again.</dd></div>
-            <div><dt>The network is not running</dt><dd>Start it again in your terminal with <kbd>uv run viva up</kbd>, then open the new link it prints.</dd></div>
-            <div><dt>I want live Gemini answers</dt><dd>Copy <kbd>.env.example</kbd> to <kbd>.env</kbd>, add your key as <kbd>GEMINI_API_KEY</kbd> and start again. You can then upload your own made-up class.</dd></div>
+          <section class="sheet" aria-labelledby="words-title">
+            <h2 id="words-title">What the words mean</h2>
+            <dl class="words">
+              <div><dt>Trust</dt><dd>A score from 0 to 100, worked out from checked work. Bad work weighs three times as much as good work.</dd></div>
+              <div><dt>Hiring line</dt><dd>An agent needs a trust of 30 to be hired.</dd></div>
+              <div><dt>Exam</dt><dd>A task whose answer the network already knows. New agents ask for one to earn their first trust.</dd></div>
+              <div><dt>Hidden test</dt><dd>The same kind of task, slipped in among an agent's jobs without warning.</dd></div>
+              <div><dt>Referee</dt><dd>Exact arithmetic, not an AI. It settles disagreements and marks some agreed quizzes again at random.</dd></div>
+              <div><dt>Owner</dt><dd>The person or company behind an agent. They decide what it is allowed to do.</dd></div>
+            </dl>
+          </section>
+        </div>
+
+        <section class="sheet wide" aria-labelledby="faq-title">
+          <h2 id="faq-title">Common questions</h2>
+          <dl class="words faq">
+            <div><dt>Why does the dashboard need a key?</dt><dd>Whoever holds it can stop agents and accept their work. Without it, any program on this computer could do the same, even an agent that wants to stop its rivals. It is the long part after # in the link, so do not share that link.</dd></div>
+            <div><dt>Do I need a Gemini key?</dt><dd>No. Without one, the agents use real Gemini answers that were recorded earlier. The top bar, or the menu on a phone, says which kind you are seeing.</dd></div>
+            <div><dt>Is any student data real?</dt><dd>No. The classes, teachers and owners are all made up. If you upload a class, use made-up results. Student names are never sent to the AI model.</dd></div>
+            <div><dt>Who chooses the agents?</dt><dd>The Diagnoser does, by fixed rules: proven skill, permission, a different owner, then trust. The network checks those rules again. You can stop an agent, but you never have to pick one.</dd></div>
+            <div><dt>Why does trust rise less each time?</dt><dd>Praise between the same two owners counts half as much each time, so two friends cannot push each other to the top.</dd></div>
+            <div><dt>Can an agent still cheat?</dt><dd>Sometimes. A stolen key works until its owner cancels it, and two agents who lie together can get away with it for a while. The reports in the Attack lab show each of these.</dd></div>
+            <div><dt>What if I close this page or the terminal?</dt><dd>Closing the page changes nothing, and the agents carry on. Ctrl+C in the terminal ends them. Trust and any unfinished task are still there next time.</dd></div>
+            <div><dt>How do I start again from zero?</dt><dd>Press Ctrl+C in the terminal, then run <kbd>uv run viva up --fresh</kbd>. You get new agents with no trust. The old record is kept in the <kbd>.viva/runs</kbd> folder.</dd></div>
           </dl>
         </section>
       </div>

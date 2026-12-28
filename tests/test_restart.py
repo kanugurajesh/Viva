@@ -5,6 +5,7 @@ import time
 
 import pytest
 
+from viva import cli
 from viva.agents.roster import CLASSROOM
 from viva.cli import run_dashboard, start_afresh
 from viva.hub.store import JobStatus
@@ -62,6 +63,20 @@ def test_a_second_start_leaves_the_running_network_alone(home):
         with pytest.raises(LaunchError, match="already running"):
             run_dashboard(args)
         assert (home / "network" / "hub.url").read_text() == network.url
+
+
+def test_a_second_start_opens_the_running_dashboard_with_its_key(home, monkeypatch, capsys):
+    """How somebody gets back in from a browser that has never had the key."""
+    opened = []
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    args = argparse.Namespace(fresh=False, port=8400, pause=0, no_browser=False)
+    with LocalNetwork(home / "network", {}) as network:
+        (home / "network" / "dashboard.url").write_text("http://127.0.0.1:8555/")
+        assert run_dashboard(args) == 0
+        assert (home / "network" / "hub.url").read_text() == network.url
+    link = f"http://127.0.0.1:8555/#{token_in(home / 'network')}"
+    assert opened == [link]
+    assert link in capsys.readouterr().out
 
 
 def test_starting_afresh_keeps_the_dashboards_link(home):

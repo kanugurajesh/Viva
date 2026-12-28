@@ -31,7 +31,7 @@ async function call(path, options = {}) {
       },
     });
   } catch {
-    throw new Error("The network is not running. Start it again with: viva up");
+    throw new Error("The network is not running. Start it again with: uv run viva up");
   }
   const content = await response.json().catch(() => ({}));
   if (!response.ok) {
