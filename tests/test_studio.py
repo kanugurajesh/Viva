@@ -2,11 +2,13 @@
 
 import re
 import time
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
 from viva.agents.roster import CLASSROOM
+from viva.hub.store import Event, JobStatus
 from viva.launch import LocalNetwork
 from viva.models import Skill
 from viva.studio import Studio, _team_ready, create_studio
@@ -171,3 +173,15 @@ def test_rejecting_good_work_is_explained_and_costs_nobody_trust(page):
     after = state(page)
     assert "found no faults" in after["task"]["ended_because"]
     assert {a["name"]: a["score"] for a in after["agents"]} == before
+
+
+@pytest.mark.parametrize("status", [JobStatus.FAILED, JobStatus.CANCELLED])
+def test_a_rejection_is_explained_whoever_was_at_fault(status):
+    """When the diagnosis itself was wrong, the task fails but still has work to show."""
+    data = {"job_id": "task", "faults": ["'x' is not the class's main mistake"]}
+    disputed = Event(1, 0, "disputed", "teacher", "", data, "")
+    studio = SimpleNamespace(
+        task_id="task", desk=SimpleNamespace(job=lambda _: {"status": status, "output": {"a": 1}})
+    )
+    view = Studio._look_at_task(studio, [disputed])
+    assert "the referee agreed. 'x' is not" in view["ended_because"]

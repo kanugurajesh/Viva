@@ -21,7 +21,7 @@ from viva.evaluate import evaluate, save_results
 from viva.hub.app import create_app
 from viva.hub.network import Network
 from viva.hub.store import Store, to_receipt
-from viva.launch import LaunchError, LocalNetwork, Operator, token_in
+from viva.launch import LaunchError, LocalNetwork, Operator, is_listening, token_in
 from viva.models import Quiz, StudentAnswer
 from viva.studio import Studio, create_studio
 from viva.teacher import BadResults, read_results
@@ -57,8 +57,21 @@ def operator() -> Operator:
     return Operator(address.read_text(), token_in(dashboard_network()))
 
 
+def is_running(folder: Path) -> bool:
+    address = folder / "hub.url"
+    try:
+        return address.exists() and httpx.get(f"{address.read_text()}/agents").is_success
+    except httpx.HTTPError:
+        return False
+
+
 def run_dashboard(args: argparse.Namespace) -> int:
     folder = dashboard_network()
+    # Checked first: a second start would take over the files that `viva stop` needs.
+    if is_running(folder):
+        raise LaunchError("Viva is already running. Press Ctrl+C in its terminal to end it first")
+    if is_listening(args.port):
+        raise LaunchError(f"Port {args.port} is in use. Pick another, such as --port 8500")
     if args.fresh and folder.exists():
         folder.rename(fresh_home("old-network"))
     pause = 0 if make_brain().mode == "live" else args.pause

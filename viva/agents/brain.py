@@ -18,6 +18,10 @@ DEFAULT_MODEL = "gemini-3.8-flash"
 RECORDINGS_DIR = Path(__file__).resolve().parents[2] / "recordings"
 
 
+# Replay takes longer over a quiz, so a person has time to press Stop while it is being written.
+WRITING_PAUSES = 4
+
+
 class BrainError(Exception):
     """The model could not give a usable answer."""
 
@@ -51,7 +55,7 @@ class ReplayBrain:
                 f"No recording for this {role} question ({path.name}). "
                 "Replay only covers the bundled data; set GEMINI_API_KEY to run live."
             )
-        time.sleep(self.pause)
+        time.sleep(self.pause * (WRITING_PAUSES if role == "author" else 1))
         return schema.model_validate(json.loads(path.read_text(encoding="utf-8"))["answer"])
 
 

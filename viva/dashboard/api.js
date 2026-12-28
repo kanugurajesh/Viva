@@ -9,6 +9,11 @@ if (fragment.length > 20) {
   history.replaceState(null, "", location.pathname);
 }
 
+// A new link opened in a tab that already shows Viva changes only the #fragment, so load it again.
+addEventListener("hashchange", () => {
+  if (location.hash.length > 21) location.reload();
+});
+
 async function call(path, options = {}) {
   let response;
   try {

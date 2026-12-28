@@ -1,7 +1,7 @@
 import pytest
 from google.genai import _interactions_errors as model_errors
 
-from viva.agents import gemini
+from viva.agents import brain, gemini
 from viva.agents.brain import BrainError, ReplayBrain
 from viva.agents.gemini import LiveBrain
 from viva.models import Quiz
@@ -56,3 +56,14 @@ def test_replay_explains_a_missing_recording(tmp_path):
 def test_error_classes_still_exist_in_the_sdk():
     """They live in a private module, so an SDK upgrade could move them."""
     assert issubclass(model_errors.RateLimitError, model_errors.APIStatusError)
+
+
+def test_replay_leaves_time_to_stop_an_author(live, monkeypatch, tmp_path):
+    answer_with(live, monkeypatch, [GOOD, GOOD])
+    for role in ("author", "checker"):
+        live.ask(role, "a question", Quiz)
+    pauses = []
+    monkeypatch.setattr(brain.time, "sleep", pauses.append)
+    for role in ("author", "checker"):
+        ReplayBrain(tmp_path, pause=1.5).ask(role, "a question", Quiz)
+    assert pauses == [6.0, 1.5]

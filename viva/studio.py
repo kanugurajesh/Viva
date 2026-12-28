@@ -52,15 +52,15 @@ class Studio:
         self.home = home
         self.mode = make_brain().mode
         self.desk = Desk(network.join_teacher())
-        self.task_id: str | None = None
-        self.last_view: dict[str, Any] = {}
+        self.task_id = _unfinished_task(network.operator.events(), self.desk.account.keys.id)
+        self.last_view: dict[str, Any] = {"status": JobStatus.OFFERED}
         self.lock = threading.Lock()
         self.running_attack: str | None = None
         self.reports: dict[str, dict[str, Any]] = {}
         self.attack_problem: str | None = None
         keys, owner = load_keys(network.home, "boaster")
         boaster = HubClient(network.operator.http, keys)
-        boaster.register(BOASTER.join_as(keys, owner))
+        network.register_once(boaster, BOASTER.join_as(keys, owner), "Joining the network")
 
     # The classroom
 
@@ -127,7 +127,7 @@ class Studio:
     def _look_at_task(self, events: list[Event]) -> dict[str, Any]:
         job = self.desk.job(self.task_id)
         view: dict[str, Any] = {"status": job["status"]}
-        if job["status"] == JobStatus.CANCELLED or not job["output"]:
+        if job["status"] in (JobStatus.CANCELLED, JobStatus.FAILED) or not job["output"]:
             ended = [
                 _ending(e)
                 for e in events
@@ -178,6 +178,13 @@ class Studio:
             self.attack_problem = f"The attack could not finish: {error}"
         finally:
             self.running_attack = None
+
+
+def _unfinished_task(events: list[Event], teacher: str) -> str | None:
+    """The task the teacher was waiting for when an earlier run ended, if there is one."""
+    ended = {e.data["job_id"] for e in events if e.kind in ("completed", "disputed", "cancelled")}
+    posted = [e.data["job_id"] for e in events if e.kind == "hired" and e.actor == teacher]
+    return next((job_id for job_id in reversed(posted) if job_id not in ended), None)
 
 
 def _ending(event: Event) -> str:

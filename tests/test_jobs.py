@@ -325,3 +325,49 @@ def test_confusing_questions_are_reported_but_cost_no_trust(cast):
     status = cast.lead.act("job_status", {"job_id": quiz})
     assert (status["status"], status["unclear"]) == ("passed", [2])
     assert cast.score(cast.author) == before
+
+
+def test_a_second_check_cannot_overturn_a_proven_fault(cast):
+    friend = cast.agent("Friendly Checker", Skill.CHECK_QUIZ)
+    task, mistake = cast.start_task()
+    quiz = cast.hire_author(task, mistake)
+    do_job(cast.author, quiz, change=spoil)
+    check = cast.hire_checker(task, quiz)
+    with refused("already_being_checked"):
+        cast.hire_checker(task, quiz, friend)
+    do_job(cast.checker, check)
+    with refused("nothing_to_check"):
+        cast.hire_checker(task, quiz, friend)
+    assert cast.status(quiz) == "failed"
+
+
+def test_a_check_that_never_came_can_be_replaced(cast):
+    task, mistake = cast.start_task()
+    quiz = cast.hire_author(task, mistake)
+    do_job(cast.author, quiz)
+    cast.lead.act("cancel", {"job_id": cast.hire_checker(task, quiz)})
+    do_job(cast.checker, cast.hire_checker(task, quiz))
+    assert cast.status(quiz) == "passed"
+
+
+def test_a_cancelled_quiz_takes_its_check_with_it(cast):
+    task, mistake = cast.start_task()
+    quiz = cast.hire_author(task, mistake)
+    do_job(cast.author, quiz)
+    check = cast.hire_checker(task, quiz)
+    cast.lead.act("cancel", {"job_id": quiz})
+    assert (cast.status(quiz), cast.status(check)) == ("cancelled", "cancelled")
+
+
+def test_only_a_check_counts_as_a_check(cast):
+    """Otherwise a lead could hide a little-trusted checker, whose trust limits the credit."""
+    decoy = cast.agent("Decoy Author", Skill.WRITE_QUIZ)
+    task, mistake = cast.start_task()
+    quiz = cast.hire_author(task, mistake)
+    do_job(cast.author, quiz)
+    do_job(cast.checker, cast.hire_checker(task, quiz))
+    body = {"worker": decoy.keys.id, "skill": Skill.WRITE_QUIZ, "task_id": task, "checks": quiz}
+    cast.lead.act("hire", body | {"brief": {"misconception": mistake}})
+    cast.finish(task, mistake, quiz)
+    receipt = next(r for r in cast.world.store.receipts() if r.receipt_id == quiz)
+    assert receipt.checker == cast.checker.keys.id

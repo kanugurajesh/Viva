@@ -15,6 +15,7 @@ from viva.agents.roster import TEACHER, Member, load_keys
 from viva.audit import audit, score_problems
 from viva.client import HubClient
 from viva.hub.store import Event
+from viva.models import SignedProfile
 from viva.trust import HIRING_LINE
 
 START_TIMEOUT_SECONDS = 30
@@ -38,6 +39,12 @@ def free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]
+
+
+def is_listening(port: int) -> bool:
+    with socket.socket() as probe:
+        probe.settimeout(1)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
 class Operator:
@@ -170,6 +177,17 @@ class LocalNetwork:
         """A made-up teacher account, approved by the operator."""
         keys, owner = load_keys(self.home, "teacher")
         teacher = HubClient(httpx.Client(base_url=self.url, timeout=30), keys)
-        teacher.register(TEACHER.join_as(keys, owner), "I have a class that needs help")
-        self.operator.command("approve-teacher", keys.id, "Made-up teacher for this demo")
+        self.register_once(teacher, TEACHER.join_as(keys, owner), "I have a class that needs help")
+        if not self._profile_of(teacher)["is_teacher"]:
+            self.operator.command("approve-teacher", keys.id, "Made-up teacher for this demo")
         return teacher
+
+    def register_once(self, account: HubClient, profile: SignedProfile, why: str) -> None:
+        """Accounts from an earlier run are still members. A stopped network admits nobody, so
+        asking again would keep a network that a person stopped from ever starting."""
+        if self._profile_of(account) is None:
+            account.register(profile, why)
+
+    def _profile_of(self, account: HubClient) -> dict | None:
+        everyone = self.operator.agents()
+        return next((a for a in everyone if a["agent_id"] == account.keys.id), None)

@@ -26,6 +26,12 @@ def test_class_results_can_come_from_a_spreadsheet():
     assert read_results(text)[0].expression == "1/2 ÷ 3/4"
 
 
+@pytest.mark.parametrize("line_end", ["\n", "\r\n", "\r"])
+def test_headings_and_line_endings_may_vary(line_end):
+    text = line_end.join(["Student, Expression, Answer", "Student 1,1/2 + 1/4,2/6", ""])
+    assert read_results(text)[0].answer == "2/6"
+
+
 @pytest.mark.parametrize(
     ("text", "problem"),
     [

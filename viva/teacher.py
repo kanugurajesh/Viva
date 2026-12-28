@@ -27,7 +27,7 @@ class BadResults(ValueError):
 def read_results(text: str) -> list[StudentAnswer]:
     """Class results from CSV text with the columns student, expression, answer."""
     results = []
-    for line, row in enumerate(csv.DictReader(io.StringIO(text.lstrip("\ufeff"))), start=2):
+    for line, row in enumerate(_rows(text), start=2):
         try:
             result = StudentAnswer.model_validate(row)
             Sum.parse(result.expression)
@@ -42,6 +42,16 @@ def read_results(text: str) -> list[StudentAnswer]:
     if len(results) > MAX_ROWS:
         raise BadResults(f"Use at most {MAX_ROWS} rows")
     return results
+
+
+def _rows(text: str) -> list[dict[str, str]]:
+    """Accepts any line endings, and headings such as "Student" or " answer"."""
+    rows = csv.DictReader(io.StringIO(text.lstrip("\ufeff"), newline=None))
+    try:
+        rows.fieldnames = [name.strip().lower() for name in rows.fieldnames or []]
+        return list(rows)
+    except csv.Error as error:
+        raise BadResults(f"This is not a readable CSV file: {error}") from error
 
 
 @dataclass(frozen=True)

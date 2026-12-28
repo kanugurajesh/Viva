@@ -26,7 +26,7 @@ export function notebooks({ agents, hiring_line: line, network_stopped: allStopp
       h(
         "div",
         { class: "label" },
-        h("div", { class: "label-head" }, h("h3", { class: "label-name" }, agent.name), score(agent, changed)),
+        h("div", { class: "label-head" }, h("h3", { class: "label-name" }, agent.name), score(agent, changed, act)),
         h(
           "dl",
           {},
@@ -67,7 +67,7 @@ function control(agent, act) {
   );
 }
 
-function score(agent, changed) {
+function score(agent, changed, act) {
   return h(
     "button",
     {
@@ -75,7 +75,7 @@ function score(agent, changed) {
       class: `score ${changed ? "changed" : ""}`,
       "aria-label": `Trust ${agent.score} out of 100. See how it was earned`,
       title: "See how this was earned",
-      onclick: () => showTrust(agent),
+      onclick: () => act(() => showTrust(agent)),
     },
     circled(),
     String(agent.score),

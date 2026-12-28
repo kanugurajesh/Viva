@@ -117,7 +117,7 @@ def hire(net: Network, agent: Agent, message: Message, body: HireRequest) -> dic
         worker=worker.agent_id,
         brief=brief.model_dump(mode="json"),
         student_results=[result.model_dump() for result in body.student_results],
-        checks=body.checks,
+        checks=body.checks if body.skill is Skill.CHECK_QUIZ else None,
     )
     net.store.add_job(job)
     # Kept for the audit. A first job needs none: whoever accepts the work signs for it later.
@@ -147,6 +147,9 @@ def _make_brief(net: Network, agent: Agent, worker: Agent, body: HireRequest) ->
         raise Refused("nothing_to_check", "Name the quiz job to check")
     if quiz_job.task_id != body.task_id or quiz_job.status is not JobStatus.DELIVERED:
         raise Refused("nothing_to_check", "That quiz is not waiting for a check in this task")
+    # RULE: one check at a time, or a friend's later check could overturn a proven fault.
+    if any(job.status in OPEN for job in _checks_of(net, quiz_job)):
+        raise Refused("already_being_checked", "Another agent is checking that quiz")
     if len({agent.owner, worker.owner, owner_of(net, quiz_job.worker)}) < 3:
         raise Refused(
             "conflict_of_interest", "Hirer, author and checker need three different owners"
@@ -391,8 +394,7 @@ def _write_receipt(net: Network, job: Job, *, passed: bool, why: str, evidence: 
     requester = net.store.agent(job.requester) if job.requester else None
     checker = None
     if passed and job.kind is ReceiptKind.JOB and job.skill is Skill.WRITE_QUIZ:
-        checks = [other for other in net.store.jobs_in_task(job.task_id) if other.checks]
-        checker_job = next(other for other in reversed(checks) if other.checks == job.job_id)
+        checker_job = _checks_of(net, job)[-1]
         # If the checker was wrong, the referee is the one who confirmed the quiz.
         checker = checker_job.worker if checker_job.status is JobStatus.PASSED else None
         evidence = [*evidence, checker_job.delivery]
@@ -409,6 +411,12 @@ def _write_receipt(net: Network, job: Job, *, passed: bool, why: str, evidence: 
         checker=checker,
     )
     net.store.add_receipt(receipt, why, evidence, task_id=job.task_id, brief=job.brief)
+
+
+def _checks_of(net: Network, quiz_job: Job) -> list[Job]:
+    """Every job that was hired to check this quiz, oldest first."""
+    team = net.store.jobs_in_task(quiz_job.task_id)
+    return [job for job in team if job.checks == quiz_job.job_id]
 
 
 # Following and cancelling
@@ -430,7 +438,7 @@ def job_status(net: Network, agent: Agent, message: Message, body: JobRequest) -
 
 def _unclear_questions(net: Network, job: Job) -> list[int]:
     """Questions a checker found confusing. An opinion for people to judge, so no trust is lost."""
-    checks = [other for other in net.store.jobs_in_task(job.task_id) if other.checks == job.job_id]
+    checks = _checks_of(net, job)
     return sorted({number for check in checks for number in check.output.get("unclear", [])})
 
 
@@ -453,8 +461,9 @@ def give_up(net: Network, agent: Agent, message: Message, body: JobRequest) -> d
 
 
 def cancel_job(net: Network, job: Job, actor: str, why: str) -> None:
-    """Cancelling a first job cancels everything hired under it."""
-    affected = net.store.jobs_in_task(job.task_id) if job.is_first else [job]
+    """Cancelling a first job cancels everything hired under it. A quiz takes its check with it."""
+    everyone = net.store.jobs_in_task(job.task_id)
+    affected = everyone if job.is_first else [job, *_checks_of(net, job)]
     for member in affected:
         if member.status in (*OPEN, JobStatus.DELIVERED):
             net.store.set_job_status(member.job_id, JobStatus.CANCELLED)
