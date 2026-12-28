@@ -15,7 +15,7 @@ export async function loadClasses() {
 
 export function showTask(state, act) {
   const task = startingOver ? null : state.task;
-  const progress = task && ["offered", "working"].includes(task.status) ? steps(task.job_id) : null;
+  const progress = task && ["offered", "working"].includes(task.status) ? steps(task.job_id, state.agents) : null;
   renderIfChanged(sheet, { task, progress, mode: state.mode, chosen, stopped: state.network_stopped, ready: state.team_ready }, () => {
     if (!task) return chooser(state, act);
     if (task.paused && !["passed", "failed", "cancelled"].includes(task.status)) return paused();
@@ -26,6 +26,7 @@ export function showTask(state, act) {
 }
 
 const title = (text) => h("h2", { id: "task-title" }, text);
+const yourTurn = (text) => h("div", { class: "turn" }, title(text), h("span", { class: "tag" }, "Your turn"));
 
 // Choosing a class
 
@@ -38,7 +39,7 @@ function chooser(state, act) {
       startingOver = false;
     });
   return [
-    title("Which class needs help?"),
+    yourTurn("Which class needs help?"),
     h(
       "div",
       { class: "stack" },
@@ -57,6 +58,12 @@ function chooser(state, act) {
       ),
     ),
     h(
+      "div",
+      { class: "actions" },
+      h("button", { type: "button", class: "button", disabled: !state.team_ready, onclick: () => start({ class_number: chosen }) }, "Ask for a practice quiz"),
+    ),
+    state.team_ready ? null : h("p", { role: "status" }, "The agents are still earning enough trust to be hired. They are sitting their first exams."),
+    h(
       "table",
       {},
       h("thead", {}, h("tr", {}, h("th", {}, "Question"), h("th", {}, `What ${current.students} students answered`))),
@@ -73,12 +80,6 @@ function chooser(state, act) {
         ),
       ),
     ),
-    h(
-      "div",
-      { class: "actions" },
-      h("button", { type: "button", class: "button", disabled: !state.team_ready, onclick: () => start({ class_number: chosen }) }, "Ask for a practice quiz"),
-    ),
-    state.team_ready ? null : h("p", { role: "status" }, "The agents are still earning enough trust to be hired. They start by sitting two exams each."),
     state.mode === "live" ? upload(start) : h("p", { class: "soft" }, "To use your own class, run Viva with a Gemini key."),
   ].filter(Boolean);
 }
@@ -100,7 +101,7 @@ function upload(start) {
 
 // Following the work
 
-function steps(taskId) {
+function steps(taskId, agents) {
   const entries = entriesOf(taskId);
   const has = (test) => entries.some(test);
   const failed = entries.filter((entry) => entry.kind === "checked" && entry.mark === "cross").length;
@@ -110,10 +111,12 @@ function steps(taskId) {
     has((entry) => entry.kind === "checked" && entry.mark === "tick"),
     false,
   ];
-  return { done, failed };
+  // Worth suggesting only while it would work: the first author is writing and nobody has stopped it.
+  const canStop = done[0] && !done[1] && !failed && agents.some((agent) => agent.name === "Quiz Author" && !agent.stopped);
+  return { done, failed, canStop };
 }
 
-function following({ done, failed }) {
+function following({ done, failed, canStop }) {
   const now = done.indexOf(false);
   const names = ["Find the class's main mistake", "Write a quiz that targets it", "Solve the quiz without seeing the answers", "Your decision"];
   return [
@@ -131,6 +134,7 @@ function following({ done, failed }) {
       ),
     ),
     failed ? h("p", {}, "A quiz failed its check, so the lead is hiring another author.") : null,
+    canStop ? h("p", { class: "hint" }, "Try this now: press Stop on Quiz Author and watch the lead hire someone else.") : null,
     h("p", { class: "soft" }, "Nobody chose these agents. The lead hires them by proven skill and trust."),
   ].filter(Boolean);
 }
@@ -168,7 +172,7 @@ function result(task) {
 function deciding(task, act) {
   const decide = (accepted) => act(() => post("task/decision", { accepted }));
   return [
-    title("Is this good enough for your class?"),
+    yourTurn("Is this good enough for your class?"),
     ...result(task),
     h("p", {}, "The agents earn nothing until you accept. If you reject it, the referee marks everyone's work again, and only proven faults cost trust."),
     h(

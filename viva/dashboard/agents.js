@@ -1,7 +1,7 @@
 // The notebooks on the shelf, one per agent.
 
 import { get, post } from "./api.js";
-import { h, mark, svg } from "./dom.js";
+import { circled, h, mark } from "./dom.js";
 
 const SKILLS = {
   diagnose_class: "find mistakes",
@@ -13,7 +13,6 @@ const PERMISSIONS = {
   hire_agents: "hire",
   do_jobs: "do jobs",
 };
-const CIRCLE = "M52 6 C30 -2 6 8 4 28 C2 48 24 56 42 54 C62 52 71 38 67 22 C63 8 46 2 30 5";
 
 const lastScores = new Map();
 
@@ -78,7 +77,7 @@ function score(agent, changed) {
       title: "See how this was earned",
       onclick: () => showTrust(agent),
     },
-    svg("svg", { viewBox: "0 0 72 58", "aria-hidden": "true" }, svg("path", { d: CIRCLE })),
+    circled(),
     String(agent.score),
   );
 }

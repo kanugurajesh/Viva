@@ -3,11 +3,13 @@
 import { notebooks } from "./agents.js";
 import { get, post } from "./api.js";
 import { renderIfChanged } from "./dom.js";
+import { setUpHome } from "./home.js";
 import { setUpLab, updateLab } from "./lab.js";
 import { loadClasses, showTask } from "./task.js";
-import { addEntries, setTask } from "./timeline.js";
+import { addEntries, setTask, showLatest } from "./timeline.js";
 
 const REFRESH_MS = 800;
+const TITLES = { home: "Viva", classroom: "Classroom, Viva", lab: "Attack lab, Viva", guide: "How to use Viva" };
 const find = (id) => document.getElementById(id);
 const stopAll = find("stop-all");
 const notice = find("notice");
@@ -46,6 +48,7 @@ async function refresh() {
   stopAll.classList.toggle("stop", !networkStopped);
   stopAll.classList.toggle("go", networkStopped);
   renderIfChanged(find("agents"), { agents: state.agents, hiring_line: state.hiring_line, network_stopped: state.network_stopped }, (data) => notebooks(data, act));
+  find("your-turn").hidden = state.task?.status !== "delivered";
   showTask(state, act);
   await updateLab(state);
 }
@@ -63,12 +66,15 @@ async function keepUpToDate() {
 }
 
 function showView() {
-  const name = location.hash === "#lab" ? "lab" : "classroom";
-  for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== name;
+  const asked = location.hash.slice(1);
+  const name = asked in TITLES ? asked : "home";
+  document.title = TITLES[name];
+  for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== `page-${name}`;
   for (const link of document.querySelectorAll("[data-view]")) {
     if (link.dataset.view === name) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
+  if (name === "classroom") showLatest();
 }
 
 stopAll.addEventListener("click", () => act(() => post(networkStopped ? "resume" : "stop")));
@@ -79,8 +85,13 @@ find("check-record").addEventListener("click", () =>
     queueMicrotask(() => say(`The record is sound. All ${entries} entries are unchanged, and all ${receipts} receipts are backed by valid signatures.`, true));
   }),
 );
-addEventListener("hashchange", showView);
+addEventListener("hashchange", () => {
+  showView();
+  scrollTo(0, 0);
+  document.querySelector(".view:not([hidden])").focus({ preventScroll: true });
+});
 
+setUpHome();
 showView();
 try {
   await loadClasses();

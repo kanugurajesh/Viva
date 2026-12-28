@@ -4,7 +4,7 @@ import { get, post } from "./api.js";
 import { trustChart } from "./chart.js";
 import { h, mark, renderIfChanged } from "./dom.js";
 
-const view = document.getElementById("lab");
+const view = document.getElementById("page-lab");
 const slots = new Map();
 let reports = {};
 
@@ -15,7 +15,7 @@ export async function setUpLab(act) {
     h(
       "div",
       { class: "lab-intro" },
-      h("h2", {}, "Try to cheat"),
+      h("h1", { class: "page-title" }, "Try to cheat"),
       h("p", {}, "Each attack runs on its own fresh network, so your classroom is never harmed. Attackers get the same access as any other agent. When something gets through, the report says so."),
     ),
     attack("impersonation", "Impersonation", "Mallory pretends to be Quiz Author to use its good name.", [], "Run impersonation", () => post("attacks", { name: "impersonation" }), act),
@@ -50,7 +50,7 @@ function attack(name, title, brief, controls, label, start, act) {
     for (const other of slots.values()) other.started = other === slot;
     act(start);
   });
-  return h("section", { class: "attack", "aria-label": title }, h("div", { class: "attack-brief" }, h("h3", {}, title), h("p", {}, brief), ...controls, button), report);
+  return h("section", { class: "attack", "aria-label": title }, h("div", { class: "attack-brief" }, h("h2", {}, title), h("p", {}, brief), ...controls, button), report);
 }
 
 function fakeReviews(act) {

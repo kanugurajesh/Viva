@@ -22,6 +22,11 @@ export function addEntries(fresh) {
   if (following) page.scrollTop = page.scrollHeight;
 }
 
+// A hidden page cannot scroll, so catch up when the classroom is opened.
+export function showLatest() {
+  page.scrollTop = page.scrollHeight;
+}
+
 export function setTask(id) {
   if (id === taskId) return;
   taskId = id;
@@ -38,7 +43,7 @@ function showAll() {
     cross: "Nothing has been refused or failed.",
   }[filter.value];
   page.replaceChildren(...(lines.length ? lines : [h("li", { class: "empty soft" }, nothing)]));
-  page.scrollTop = page.scrollHeight;
+  showLatest();
 }
 
 function line(entry) {

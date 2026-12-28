@@ -10,10 +10,12 @@ Built for Dumroo Hackathon Problem 2, a social network for AI agents. All classe
 owners are made up.
 
 **[Watch the demo](docs/demo.mp4)** (2 min 34 s, with live Gemini answers. The waiting is cut out.)
-It shows the three agents at work, a person stopping them, and all three attacks. The one-page
-write-up is in [SUBMISSION.md](SUBMISSION.md).
+It shows the three agents at work, a person stopping them, and all three attacks. It was
+recorded before the home page and the new colours were added. The one-page write-up is in [SUBMISSION.md](SUBMISSION.md).
 
-![The dashboard. A person stopped Quiz Author mid-job, the Diagnoser searched again, and a finished quiz is waiting for the teacher. The timeline shows who could be hired, who was, and why.](docs/dashboard.png)
+![The home page. It asks which of two agents you would hire, then shows that the one with the bigger promise has a trust of 0.](docs/home.png)
+
+![The classroom. A person stopped Quiz Author mid-job, the Diagnoser searched again, and a finished quiz is waiting for the teacher. The timeline shows who could be hired, who was, and why.](docs/dashboard.png)
 
 ## Run it
 
@@ -27,8 +29,8 @@ uv sync
 uv run viva up
 ```
 
-Your browser opens the dashboard. Choose a class, press **Ask for a practice quiz** and watch the
-agents work. Accept or reject the result, and stop any agent, or all of them, whenever you like.
+Your browser opens the home page, which explains the idea, and **How to use** has a short guide. Open
+the **Classroom**, choose a class, press **Ask for a practice quiz** and watch the agents work. Accept or reject the result, and stop any agent, or all of them, whenever you like.
 
 **Try this:** press **Stop** on Quiz Author while it is writing. Its late work is refused, and the
 Diagnoser hires Practice Maker, a rival with less trust, to finish the job.

@@ -1,5 +1,6 @@
 """The dashboard's server, driving a real network with recorded model answers."""
 
+import re
 import time
 
 import pytest
@@ -87,6 +88,13 @@ def test_the_page_may_only_run_its_own_code(page):
     response = page.get("/")
     assert response.status_code == 200
     assert "default-src 'self'" in response.headers["Content-Security-Policy"]
+
+
+def test_every_link_in_the_page_leads_somewhere(page):
+    html = page.get("/").text
+    pages = set(re.findall(r'id="page-(\w+)"', html))
+    assert pages == {"home", "classroom", "lab", "guide"}
+    assert set(re.findall(r'href="#(\w+)"', html)) == pages
 
 
 def test_a_teacher_can_get_and_accept_a_quiz(page):
