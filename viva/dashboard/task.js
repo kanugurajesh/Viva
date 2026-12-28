@@ -113,8 +113,9 @@ function steps(taskId, agents) {
     false,
   ];
   // Worth suggesting only while it would work: the first author is writing and nobody has stopped it.
-  const canStop = done[0] && !done[1] && !failed && agents.find((agent) => agent.name === "Quiz Author" && !agent.stopped);
-  return { done, failed, author: canStop ? canStop.agent_id : null };
+  const hired = entries.filter((entry) => entry.kind === "hired" && entry.skill === "write_quiz");
+  const author = hired.length === 1 && !done[1] && !failed && agents.find((agent) => agent.agent_id === hired[0].worker && !agent.stopped);
+  return { done, failed, author: author ? { id: author.agent_id, name: author.name } : null };
 }
 
 function following({ done, failed, author }, act) {
@@ -127,7 +128,7 @@ function following({ done, failed, author }, act) {
           "div",
           { class: "hint" },
           h("p", {}, "Try this now: stop the author mid-job and see who gets hired."),
-          h("button", { type: "button", class: "button stop", onclick: () => act(() => post("stop", { agent_id: author })) }, "Stop Quiz Author"),
+          h("button", { type: "button", class: "button stop", onclick: () => act(() => post("stop", { agent_id: author.id })) }, `Stop ${author.name}`),
         )
       : null,
     h(

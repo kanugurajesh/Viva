@@ -97,6 +97,7 @@ class Studio:
                 "kind": event.kind,
                 "task_id": event.data.get("task_id"),
                 "skill": event.data.get("skill"),
+                "worker": event.data.get("worker"),
                 "text": describe(event, names),
                 "why": event.why,
                 "mark": mark(event),

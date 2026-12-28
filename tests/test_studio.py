@@ -110,6 +110,9 @@ def test_a_teacher_can_get_and_accept_a_quiz(page):
 
     task = wait_for(delivered)
     assert len(task["quiz"]["questions"]) == 5
+    hired = [e for e in page.get("/api/timeline").json() if e["kind"] == "hired"]
+    author = next(e["worker"] for e in hired if e["skill"] == "write_quiz")
+    assert author in {a["agent_id"] for a in state(page)["agents"]}, "the page offers to stop it"
     before = {a["name"]: a["score"] for a in state(page)["agents"]}
     assert page.post("/api/task/decision", json={"accepted": True}).status_code == 200
     after = {a["name"]: a["score"] for a in state(page)["agents"]}
