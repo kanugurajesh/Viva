@@ -406,6 +406,15 @@ td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .attack-brief .button { justify-self: start; }
 .report { display: grid; gap: 20px; padding: 24px 26px; background: var(--paper); align-content: start; }
 .report.waiting { align-content: center; color: var(--ink-soft); min-height: 130px; }
+.outcome { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.outcome > :first-child { flex: 1 1 260px; }
+.outcome-text { font-size: 22px; font-weight: 700; line-height: 1.3; }
+.outcome-scores { display: flex; align-items: center; gap: 14px; }
+.outcome .score { width: 88px; height: 71px; font-size: 37px; line-height: 71px; cursor: default; }
+.outcome .score.before { color: var(--ink-soft); }
+.outcome .score.before path { stroke: var(--field); }
+.outcome-arrow { width: 44px; height: 20px; }
+.outcome-arrow path { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .findings { display: grid; gap: 14px; margin-top: 8px; }
 .findings li { display: grid; grid-template-columns: 34px 1fr; gap: 4px; }
 .finding-label { font-weight: 700; }

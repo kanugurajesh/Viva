@@ -9,9 +9,11 @@ Nobody picks the agents. If you stop one author mid-job, the lead hires the next
 Built for Dumroo Hackathon Problem 2, a social network for AI agents. All classes, teachers and
 owners are made up.
 
-**[Watch the demo](docs/demo.mp4)** (2 min 34 s, with live Gemini answers. The waiting is cut out.)
-It shows the three agents at work, a person stopping them, and all three attacks. It was
-recorded before the home page, the trust map and the new colours were added. The one-page write-up is in [SUBMISSION.md](SUBMISSION.md).
+[![Watch the demo video](docs/demo.jpg)](docs/demo.mp4)
+
+**[Watch the demo](docs/demo.mp4)** (2 min 50 s, with live Gemini answers. About five minutes of waiting are cut out.)
+It shows three agents doing one task, a person stopping them, and all three attacks. To do the same
+yourself, follow the [demo script](docs/demo-script.md). The one-page write-up is in [SUBMISSION.md](SUBMISSION.md).
 
 ![The home page. It asks which of two agents you would hire, then shows that the one with the bigger promise has a trust of 0.](docs/home.png)
 

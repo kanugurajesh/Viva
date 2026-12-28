@@ -2,7 +2,7 @@
 
 import { get, post } from "./api.js";
 import { chartWidth, trustChart } from "./chart.js";
-import { h, mark, renderIfChanged } from "./dom.js";
+import { circled, h, mark, renderIfChanged, svg } from "./dom.js";
 import { mapWidth, trustMap } from "./map.js";
 
 const view = document.getElementById("page-lab");
@@ -35,11 +35,11 @@ export async function updateLab(state) {
     slot.button.disabled = Boolean(running);
     if (slot.report.clientWidth) slot.width = chartWidth(slot.report.clientWidth); // 0 while the page is hidden
     const width = reports[name]?.chart.trust ? slot.width : null;
-    renderIfChanged(slot.report, { running: running === name, problem: slot.started && problem, report: reports[name], width }, (data) => {
+    renderIfChanged(slot.report, { running: running === name, problem: slot.started && problem, report: reports[name], line: state.hiring_line, width }, (data) => {
       slot.report.classList.toggle("waiting", data.running || !data.report);
       if (data.running) return h("p", { role: "status" }, "Running. Agents are starting up and sitting their exams.");
       if (data.problem) return h("p", {}, data.problem);
-      return data.report ? showReport(data.report, name.startsWith("your-"), width) : h("p", {}, "Not run yet. It takes about 10 seconds.");
+      return data.report ? showReport(data.report, name.startsWith("your-"), data.line, width) : h("p", {}, "Not run yet. It takes about 10 seconds.");
     });
   }
 }
@@ -95,10 +95,11 @@ function yourMessage(signers, act) {
 
 const RESULT = { blocked: ["tick", "Blocked"], "GOT THROUGH": ["cross", "Got through"], allowed: ["dash", "Allowed"] };
 
-function showReport(report, yours, width) {
+function showReport(report, yours, line, width) {
   return [
+    outcome(report.reputation[0], line), // the attacker always comes first
     h("div", {}, h("h3", {}, yours ? "What you tried" : "What the bad agent tried"), findings(report.steps)),
-    h(
+    report.reputation.length > 1 && h(
       "table",
       {},
       h("thead", {}, h("tr", {}, h("th", {}, "Agent"), h("th", { class: "number" }, "Trust before"), h("th", { class: "number" }, "Trust after"))),
@@ -113,6 +114,24 @@ function showReport(report, yours, width) {
     ...(report.chart.trust ? [h("div", { class: "stack" }, trustChart(report.chart, width))] : []),
     ...report.notes.map((note) => h("p", {}, note)),
   ].filter(Boolean);
+}
+
+// The answer most people want first: did cheating pay?
+function outcome([who, before, after], line) {
+  const change = after < before ? "lost trust" : after > before ? "gained trust" : "gained nothing";
+  const fired = before >= line && after < line ? ", and can no longer be hired" : "";
+  return h(
+    "div",
+    { class: "outcome" },
+    h("div", {}, h("p", { class: "outcome-text" }, `${who.replace(" (attacker)", "")} ${change}${fired}.`), h("p", { class: "soft" }, `Trust before and after. An agent needs ${line} to be hired.`)),
+    h(
+      "div",
+      { class: "outcome-scores", role: "img", "aria-label": `Trust went from ${before} to ${after}` },
+      h("span", { class: "score before" }, circled(), String(before)),
+      svg("svg", { class: "outcome-arrow", viewBox: "0 0 44 20" }, svg("path", { d: "M2 11 C14 7 28 8 41 10 M32 3 L41 10 L33 17" })),
+      h("span", { class: "score changed" }, circled(), String(after)),
+    ),
+  );
 }
 
 function fakeMap({ people, links }, width) {
