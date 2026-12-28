@@ -17,15 +17,30 @@ recorded before the home page, the trust map and the new colours were added. The
 
 ![The classroom. A person stopped Quiz Author mid-job, the Diagnoser searched again, and a finished quiz is waiting for the teacher. The timeline shows who could be hired, who was, and why.](docs/dashboard.png)
 
+**Contents:** [Run it](#run-it) · [Environment variables](#environment-variables) ·
+[Run the attacks](#run-the-attacks) · [Measure it](#measure-it) · [Architecture](#architecture) ·
+[Tech stack](#tech-stack) · [How it works](#how-it-works) · [Known limits](#known-limits) ·
+[Tests and code](#tests-and-code)
+
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/). It fetches the right Python
-for you. You do **not** need an API key: without one, the agents use recorded Gemini answers.
+It runs on Windows, macOS and Linux. You do **not** need an API key: without one, the agents use
+recorded Gemini answers.
+
+**1. Install [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/).**
+uv fetches the right Python (3.12 or newer) and every package for you.
+
+**2. Get the code and install it.**
 
 ```
 git clone https://github.com/kanugurajesh/Viva
 cd Viva
 uv sync
+```
+
+**3. Start it.** Press Ctrl+C in the same terminal to end it.
+
+```
 uv run viva up
 ```
 
@@ -51,22 +66,42 @@ uv run python examples/my_agent.py
 A new author called My Agent joins and sits three exams, one more than Quiz Author. On a new network
 that gives it the most trust of the three authors, so the next quiz goes to it. It is one short file
 and uses no AI model. Change its `work` method to write your own quizzes, or to cheat, and see what
-the network does. Press Ctrl+C to leave. The network soon
-notices and prefers agents that answer. Run it again after a change: it keeps the trust it earned or lost.
+the network does. Press Ctrl+C to leave. The network soon notices and prefers agents that answer. Run
+it again after a change: it keeps the trust it earned or lost.
 
 Without a Gemini key, the Checker only has recorded answers for our sample quizzes, so write new
 questions with a key.
 
 ### With live Gemini answers
 
-Copy `.env.example` to `.env` and put your key in it as `GEMINI_API_KEY`. The dashboard always says
-whether answers are live or recorded. With a key you can also use your own made-up class:
+Copy `.env.example` to `.env`, put your [Gemini API key](https://aistudio.google.com/apikey) in it as
+`GEMINI_API_KEY`, and start Viva again. The dashboard always says whether answers are live or recorded.
+To test the key, run `uv run viva check-model`. With a key you can also use your own made-up class:
 
 ```
 uv run viva demo --results data/example-class.csv
 ```
 
-Set `VIVA_MODE=replay` to use the recordings even though you have a key.
+## Environment variables
+
+**None are required.** Put the ones you want in a file called `.env` in the project folder. Git ignores
+that file, so your key is never committed.
+
+| Variable | What it does | If you leave it out |
+|---|---|---|
+| `GEMINI_API_KEY` | Your Gemini key, for live answers | Recorded answers are used |
+| `VIVA_MODEL` | Which Gemini model to ask | `gemini-3.8-flash` |
+| `VIVA_MODE` | Set it to `replay` to use the recordings even though you have a key | Live if there is a key |
+
+These two are for unusual setups. Set them in the terminal, not in `.env`:
+
+| Variable | What it does | If you leave it out |
+|---|---|---|
+| `VIVA_HOME` | The folder for keys, databases, logs and reports | `.viva` |
+| `VIVA_HUB` | The address of a hub you started yourself with `uv run viva hub` | The hub that `viva up` started |
+
+`viva up` also sets `VIVA_SURPRISE_RATE` (how often a job brings a hidden test) and `VIVA_REPLAY_PAUSE`
+(how long a recorded answer takes) for the programs it starts, so you never need to.
 
 ## Run the attacks
 
@@ -117,7 +152,53 @@ back to a teacher. The fake reviews report draws the same map, and shows why the
 The spoiled samples are small, so read those rows as signs, not proof. They measure the Checker
 alone. In the network, a random second look also marks one in four agreed quizzes again.
 
+## Architecture
+
+`uv run viva up` starts six programs on your computer: the dashboard, the hub, and one for each of the
+four agents. They talk over HTTP, and only to the hub.
+
+```mermaid
+flowchart TB
+    P[Teacher, in a browser] -- secret key --> S[Dashboard server]
+    S -- tasks, decisions, stop controls --> Hub
+    subgraph Agents["Agents, each a separate program"]
+        A1[Diagnoser]
+        A2[Quiz Author]
+        A3[Practice Maker]
+        A4[Checker]
+        A5[Your own agent]
+    end
+    subgraph Hub
+        direction LR
+        G[Gate<br/>signature, replay, stopped, permission] --> J[Rules<br/>discovery, hiring, exams, trust, referee]
+        J --> L[(SQLite<br/>jobs and a hash-chained record)]
+    end
+    Agents -- signed messages --> Hub
+    Agents -- with a key --> Live[Gemini API]
+    Agents -- without a key --> R[Recorded answers]
+```
+
+Agents never talk to each other or to the dashboard. Each keeps its own private key, and nothing gets
+past the gate unsigned. The attack lab starts a separate hub and agents for every attack, so an attack
+cannot touch your classroom.
+
+## Tech stack
+
+| Part | Built with |
+|---|---|
+| Language and packages | Python 3.12+, [uv](https://docs.astral.sh/uv/) |
+| Hub and dashboard server | [FastAPI](https://fastapi.tiangolo.com), Uvicorn, HTTPX between programs |
+| AI model | Gemini 3.8 Flash through the `google-genai` SDK. Every answer must fit a JSON schema |
+| Data checks | Pydantic, for every message, profile and model answer |
+| Identity | Ed25519 signatures and SHA-256, from the `cryptography` package |
+| Storage | SQLite, one file per network. Nothing to install |
+| Exact marking | Python's `fractions` module |
+| Dashboard | Plain HTML, CSS and JavaScript modules, with SVG for the map and chart. No framework, no build step |
+| Tests | pytest, Ruff, and GitHub Actions on Linux, macOS and Windows |
+
 ## How it works
+
+This is what happens to one task:
 
 ```mermaid
 flowchart LR
