@@ -46,6 +46,13 @@ def find_partners(
     return [candidate for *_, candidate in candidates]
 
 
+def why_not(net: Network, requester: Agent, agent: Agent, skill: Skill, task_id: str) -> str | None:
+    """Why the requester may not hire this agent for this task, or None if it may."""
+    trust = standings(net.store.receipts())
+    standing = trust.get(agent.agent_id, Standing())
+    return _problem(net, requester, agent, standing, skill, task_id)
+
+
 def _problem(
     net: Network,
     requester: Agent,

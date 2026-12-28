@@ -16,7 +16,7 @@ export async function loadClasses() {
 export function showTask(state, act) {
   const task = startingOver ? null : state.task;
   const progress = task && ["offered", "working"].includes(task.status) ? steps(task.job_id, state.agents) : null;
-  renderIfChanged(sheet, { task, progress, mode: state.mode, chosen, stopped: state.network_stopped, ready: state.team_ready }, () => {
+  renderIfChanged(sheet, { task, progress, mode: state.mode, chosen, stopped: state.network_stopped, ready: state.team_ready, exam_problem: state.exam_problem }, () => {
     if (!task) return chooser(state, act);
     if (task.paused && !["passed", "failed", "cancelled"].includes(task.status)) return paused();
     if (progress) return following(progress);
@@ -63,6 +63,7 @@ function chooser(state, act) {
       h("button", { type: "button", class: "button", disabled: !state.team_ready, onclick: () => start({ class_number: chosen }) }, "Ask for a practice quiz"),
     ),
     state.team_ready ? null : h("p", { role: "status" }, "The agents are still earning enough trust to be hired. They are sitting their first exams."),
+    state.exam_problem ? h("p", { class: "warning" }, `The last exam went wrong, so that agent may try again. The reason: ${state.exam_problem}`) : null,
     h(
       "table",
       {},

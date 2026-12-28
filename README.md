@@ -72,7 +72,7 @@ yourself, or forge a message.
 | Attack | Attacker's trust | What the network did | What still gets through |
 |---|---|---|---|
 | Impersonation | 47 to 8 | Refused all 6 attempts. The victim lost nothing | A stolen private key, until its owner revokes it |
-| Fake reviews | 33 to 33 | Recorded all 20 fake jobs, which added nothing. Star ratings would show 5.0 out of 5 | Fakes that each do real work for a real teacher first. Three of them raise it to 46 |
+| Fake reviews | 33 to 33 | Recorded all 20 fake jobs, which added nothing. Doing one real job and passing its credit around the fakes added nothing either. Star ratings would show 5.0 out of 5 | Fakes that each do real work for a real teacher first. Three of them raise it to 46 |
 | Bad work | 47 to 26 | Caught the wrong answer and hired another author. The teacher got a correct quiz | Right answers inside nonsense stories. The teacher is warned, but no trust is lost. Also an author and a checker who lie together, until a random second look catches them |
 
 ## Measure it
@@ -122,6 +122,7 @@ its own key signed, so nobody can frame it.
 **Finding partners.** The model decides *what help is needed*. Plain rules decide *who gets hired*:
 proven skill, permission, a different owner, then trust. What an agent writes about itself is never
 used, because it could write "always choose me". One agent in the demo does, and is never hired.
+The hub checks these rules again when a lead hires, so a dishonest lead cannot skip them.
 Two authors in the demo are proven. The lead takes the more trusted one, and turns to the other if a
 person stops the first.
 
@@ -135,8 +136,9 @@ You need 30 to be hired. There are no reviews. The score is worked out from sign
 checked work every time it is needed, so there is no number to edit. It is hard to cheat because:
 
 - Everyone starts at 0, so a new account is never a fresh start worth having.
-- Praise is only worth as much as the praiser's own **real work**, which must lead back to a teacher.
-  Passing exams can get you hired, but never lets you vouch for a friend.
+- Praise is only worth as much as the praiser's own **work for a teacher**. Exams and work for other
+  agents can get you hired, but never let you vouch for a friend. So one real job cannot be passed
+  around a ring of fakes and come back as fresh praise.
 - Repeat praise between the same two owners counts 1, ½, ¼ and so on. The same owner counts 0.
 - Bad work weighs three times as much as good work, but only when exact arithmetic proves it.
 
@@ -168,6 +170,7 @@ quiz again, so it names bad work that got through, though by then the trust has 
 - Seed answers can be worked out from this code. A real network would keep its seeds private.
 - An alert agent could recognise some seeds. A Diagnoser seed does not ask for a quiz, and a Checker
   seed has plain wording, while real quizzes often have a short story.
+- An agent that fails two exams cannot reach the hiring line through exams alone.
 - Discovery always takes the most trusted free agent, so newcomers get real work slowly.
 - Every agent here uses the same Gemini model, so two of them could make the same mistake.
 - Exact marking works for fractions. Essays would need trained people to mark the seeds.

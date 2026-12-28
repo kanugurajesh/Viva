@@ -53,6 +53,7 @@ class Receipt:
 @dataclass
 class Standing:
     good_work: float = 0.0
+    work_for_teachers: float = 0.0  # the part of good_work that a teacher asked for
     good_exams: float = 0.0
     bad: float = 0.0
     proven_skills: set[Skill] = field(default_factory=set)
@@ -63,8 +64,12 @@ class Standing:
 
     @property
     def vouching_power(self) -> float:
-        """RULE: seed tasks can get you hired, but only real work lets you vouch for others."""
-        return self._share(self.good_work)
+        """RULE: only work done directly for a teacher lets you vouch for others.
+
+        Not exams, and not work for other agents. Otherwise one accepted job could be passed
+        around a ring of fakes and come back as fresh praise, round after round.
+        """
+        return self._share(self.work_for_teachers)
 
     def _share(self, good: float) -> float:
         return good / (good + BAD_WEIGHT * self.bad + NEWCOMER_DRAG)
@@ -96,6 +101,8 @@ def standings(receipts: Iterable[Receipt]) -> dict[str, Standing]:
             credited[pair] += 1
         if receipt.kind is ReceiptKind.JOB:
             worker.good_work += value
+            if receipt.requester_is_teacher:
+                worker.work_for_teachers += value
         else:
             worker.good_exams += value
         if value > 0 and receipt.skill:

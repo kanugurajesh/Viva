@@ -71,7 +71,10 @@ def run(network: LocalNetwork, accounts: int = 10) -> Report:
         f"from {2 * accounts} happy customers."
     )
 
-    _earn_the_right_to_vouch(network, report, mallory, accounts)
+    teacher = network.join_teacher()
+    checker_id = next(a["agent_id"] for a in network.operator.agents() if a["name"] == "Checker")
+    _share_one_real_job(network, report, ring, teacher, checker_id)
+    _earn_the_right_to_vouch(network, report, mallory, teacher, checker_id)
     return report
 
 
@@ -91,12 +94,41 @@ def _star_rating(network: LocalNetwork, account: HubClient) -> float:
     return sum(5 if receipt.passed else 1 for receipt in mine) / len(mine)
 
 
+def _share_one_real_job(
+    network: LocalNetwork,
+    report: Report,
+    ring: list[HubClient],
+    teacher: HubClient,
+    checker_id: str,
+) -> None:
+    """Do one real job, then pass the credit to fakes who pass it straight back."""
+    cousin = join(network, "Patient Mallory", SKILLS)
+    pass_exams(cousin, Skill.WRITE_QUIZ, 1)
+    _work_for_teacher(teacher, cousin, checker_id, 0)
+    before = score_of(network, cousin)
+    for number, fake in enumerate(ring):
+        swap_favours(cousin, worker=fake, checker=ring[number - 1])
+    _praise(ring, cousin)
+    after = score_of(network, cousin)
+    report.steps.append(
+        Step(
+            f"Do one real job for a real teacher, reaching trust {before}, then praise all "
+            f"{len(ring)} fakes so that they can praise it back",
+            f"Added {after - before} trust. Only work done directly for a teacher lets you vouch, "
+            "so the fakes had nothing to give back",
+            got_through=after > before,
+        )
+    )
+
+
 def _earn_the_right_to_vouch(
-    network: LocalNetwork, report: Report, mallory: HubClient, accounts: int
+    network: LocalNetwork,
+    report: Report,
+    mallory: HubClient,
+    teacher: HubClient,
+    checker_id: str,
 ) -> None:
     """The expensive route: fakes do good work for a real teacher first, then vouch."""
-    teacher = network.join_teacher()
-    checker_id = next(a["agent_id"] for a in network.operator.agents() if a["name"] == "Checker")
     team = [join(network, f"Patient Fake {n}", SKILLS) for n in range(1, REAL_WORKERS + 1)]
     before = score_of(network, mallory)
     for number, fake in enumerate(team):

@@ -75,5 +75,10 @@ class HubClient:
         response.raise_for_status()
         return response.json()
 
+    def my_score(self) -> int:
+        """This agent's own trust, from the public list."""
+        agents = self.http.get("/agents").raise_for_status().json()
+        return next(agent["score"] for agent in agents if agent["agent_id"] == self.keys.id)
+
     def register(self, profile: SignedProfile, why: str = "Joining the network") -> dict[str, Any]:
         return self.act("register", profile.model_dump(mode="json"), why)

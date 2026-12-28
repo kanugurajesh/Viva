@@ -111,5 +111,4 @@ def run_agent(role: str, member: Member, hub_url: str, home: Path) -> None:
     with httpx.Client(base_url=hub_url, timeout=30) as http:
         agent = member.program(HubClient(http, keys), make_brain())
         agent.say(f"started in {agent.brain.mode} mode")
-        agent.join(member.join_as(keys, owner))
-        agent.run_forever()
+        agent.run_forever(member.join_as(keys, owner))

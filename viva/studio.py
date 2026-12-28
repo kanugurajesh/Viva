@@ -77,6 +77,7 @@ class Studio:
             "network_stopped": stopped,
             "agents": agents,
             "team_ready": _team_ready(agents),
+            "exam_problem": None if _team_ready(agents) else _exam_problem(events),
             "task": self.task(events, stopped),
             "attack": {"running": self.running_attack, "problem": self.attack_problem},
         }
@@ -192,6 +193,17 @@ def _team_ready(agents: list[dict[str, Any]]) -> bool:
     """Has somebody earned enough trust to be hired for each part of the work?"""
     hireable = [agent for agent in agents if agent["score"] >= HIRING_LINE]
     return {skill for agent in hireable for skill in agent["skills"]} >= set(Skill)
+
+
+def _exam_problem(events: list[Event]) -> str | None:
+    """The reason the newest exam went wrong, or None if the newest one went well."""
+    exams = {e.data["job_id"] for e in events if e.kind == "tested"}
+    for event in reversed(events):
+        if event.kind == "receipt" and event.data["receipt"]["receipt_id"] in exams:
+            return None if event.data["receipt"]["passed"] else event.why
+        if event.kind == "cancelled" and event.data["job_id"] in exams:
+            return event.why
+    return None
 
 
 def _team_order(agent: dict[str, Any]) -> tuple[bool, int, bool]:

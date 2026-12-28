@@ -8,6 +8,7 @@ from scripted import Cast, do_job, spoil
 
 from viva.audit import audit
 from viva.hub.store import FIRST_HASH
+from viva.models import Skill
 
 
 @pytest.fixture
@@ -18,8 +19,9 @@ def events(world):
     bad = cast.hire_author(task, mistake)
     do_job(cast.author, bad, change=spoil)
     do_job(cast.checker, cast.hire_checker(task, bad))
-    good = cast.hire_author(task, mistake)
-    do_job(cast.author, good)
+    second = cast.agent("Second Author", Skill.WRITE_QUIZ)  # the first may not try again
+    good = cast.hire_author(task, mistake, second)
+    do_job(second, good)
     do_job(cast.checker, cast.hire_checker(task, good))
     cast.finish(task, mistake, good)
     return world.store.events()

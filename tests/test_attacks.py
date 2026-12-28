@@ -29,7 +29,7 @@ def test_impersonation(tmp_path):
 
 def test_fake_reviews(tmp_path):
     report = run_attack("fake-reviews", tmp_path, accounts=5)
-    assert report.survived and len(report.steps) == 3
+    assert report.survived and len(report.steps) == 4
     assert trust(report) == {"Mallory (attacker)": (33, 33)}
     assert "5.0 out of 5" in report.notes[0]
     real_run = int(report.stronger[0].response.split()[-1])

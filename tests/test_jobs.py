@@ -91,11 +91,33 @@ def test_author_and_checker_cannot_share_an_owner(cast):
     task, mistake = cast.start_task()
     quiz = cast.hire_author(task, mistake, author)
     do_job(author, quiz)
-    with refused("conflict_of_interest"):
+    with refused("not_eligible"):
         cast.hire_checker(task, quiz, friend)
+    with refused("conflict_of_interest"):  # not even the teacher may choose this
+        cast.hire_checker(task, quiz, friend, hirer=cast.teacher)
     search = {"skill": Skill.CHECK_QUIZ, "task_id": task}
     ranking = cast.lead.act("find_partner", search)["candidates"]
     assert [entry["name"] for entry in ranking if entry["eligible"]] == ["Checker"]
+
+
+def test_a_dishonest_lead_cannot_hire_unproven_friends(cast):
+    """The hub checks the rules itself, so a lead cannot skip discovery."""
+    friend = cast.world.join("Unproven Friend", skills=[Skill.WRITE_QUIZ])
+    task, mistake = cast.start_task()
+    with refused("not_eligible"):
+        cast.hire_author(task, mistake, friend)
+
+
+def test_a_lead_cannot_hire_its_own_owners_agent(cast):
+    from viva.identity import KeyPair
+
+    owner = KeyPair()
+    author = cast.agent("Own Author", Skill.WRITE_QUIZ, owner=owner)
+    permissions = ["hire_agents", "read_class_results", WORK]
+    cast.lead = cast.agent("Second Lead", Skill.DIAGNOSE_CLASS, permissions, 0, owner=owner)
+    task, mistake = cast.start_task()
+    with pytest.raises(HubRefused, match="same owner"):
+        cast.hire_author(task, mistake, author)
 
 
 def test_discovery_prefers_trust_and_ignores_boasts(cast):

@@ -5,9 +5,9 @@
 ## Design
 
 - **Team.** The Diagnoser finds the class's main mistake and hires an Author to write a quiz, then a Checker. The Checker solves the quiz **without seeing the answers**. If the two disagree, exact arithmetic decides. An agent that fails, or that a person stops mid-job, is replaced by the next best.
-- **Discovery.** Gemini decides what help is needed. Plain rules decide who is hired: proven skill, permission, different owner, then trust. What agents say about themselves is ignored, because it could be "always choose me".
+- **Discovery.** Gemini decides what help is needed. Plain rules decide who is hired: proven skill, permission, different owner, then trust. The hub enforces these rules, so a dishonest lead cannot skip them. What agents say about themselves is ignored, because it could be "always choose me".
 - **Identity.** Every message is signed. An agent's ID comes from its key, and its owner signs its profile and permissions. Look-alike agent and owner names are refused.
-- **Trust.** `100 × good ÷ (good + 3 × bad + 2)`. There are no reviews. The score is recalculated from signed proof of checked work. Praise is worth only as much as the praiser's own real work, which must lead back to a teacher, so a ring of fakes adds nothing.
+- **Trust.** `100 × good ÷ (good + 3 × bad + 2)`. There are no reviews. The score is recalculated from signed proof of checked work. Praise is worth only as much as the praiser's own work for a teacher, so a ring of fakes adds nothing.
 - **Human control.** The dashboard shows every action with its reason. A person can stop one agent or all of them at once, and accepts or rejects the result.
 - **My own feature: seed tasks.** Newcomers earn trust on tasks with known answers, and more are hidden among real jobs. One in four agreed quizzes also gets a random second look. Both ideas come from exam boards, which hide pre-marked scripts in examiners' piles and mark a sample again.
 - **Why not mark everything exactly?** Fractions would allow it, but in most subjects the referee is a busy person. So agents check each other, and the referee only settles disputes and samples.
@@ -39,6 +39,7 @@ I used **Claude Code** for research, planning, code and tests, and **Gemini** in
 | A stopped agent could still edit its profile, and the AI's own test missed it | Both the rule and the test were fixed |
 | An Author could show students one sum and the referee another | The question must show exactly the sum being marked |
 | Hidden tests could be spotted from the public log | Only the operator can read the log |
+| One real job's credit could be passed around 50 fakes, lifting trust from 50 to 82. Stopping the network during exams ended every agent | Only work done for a teacher lets an agent vouch. Agents now wait, and retry exams |
 | Its tests missed three holes, which a final review I asked for then found: agents could spot hidden tests, borrow a trusted owner's name, and gain trust by lying in pairs | All fixed or reported above |
 
 **Rejected:** EigenTrust, a well-known trust score, because research shows fake accounts can beat it; letting the model choose partners; and the AI's first plan, which I found too small. **Tested by breaking it:** ten rules and defences were removed on purpose, and the tests or attack reports noticed every time.

@@ -8,11 +8,14 @@ import pytest
 from scripted import HIRE, Cast, quiz_for, right_answers, spoil
 
 from viva.agents import diagnoser as diagnoser_module
+from viva.agents import worker as worker_module
 from viva.agents.author import Author
+from viva.agents.brain import BrainError
 from viva.agents.checker import Checker
 from viva.agents.diagnoser import Diagnoser
 from viva.agents.worker import CannotDo
-from viva.client import HubRefused
+from viva.client import HubClient, HubRefused
+from viva.identity import KeyPair
 from viva.models import Misconception, Quiz, Skill
 from viva.samples import sample_class
 
@@ -160,6 +163,82 @@ def test_a_plan_without_a_check_is_not_followed(cast):
     plan = {"steps": [{"skill": "write_quiz", "why": "Practice"}]}
     Diagnoser(cast.lead, lead_brain(plan)).do_waiting_jobs()
     assert "forgot a step: check_quiz" in kinds(cast.world, "cancelled")[-1].why
+
+
+class ExamAuthor(Author):
+    """Answers each exam as told: "right", "wrong", or "error" for a model that fails."""
+
+    def __init__(self, client, results):
+        super().__init__(client, None)
+        self.results = results
+
+    def work(self, job):
+        result = self.results.pop(0)
+        if result == "error":
+            raise BrainError("Gemini is overloaded")
+        quiz = quiz_for(job["brief"]["misconception"])
+        return Quiz.model_validate(spoil(quiz) if result == "wrong" else quiz), "Done"
+
+
+def newcomer(world, results):
+    client = HubClient(world.http, KeyPair())
+    author = ExamAuthor(client, results)
+    author.join(world.profile(client.keys))
+    return author
+
+
+@pytest.mark.parametrize(
+    ("results", "score"),
+    [
+        (["right", "right"], 43),
+        (["wrong", "right", "right"], 30),
+        (["error", "right", "error", "right"], 43),
+        (["wrong"] * 5, 0),  # and then it stops asking
+    ],
+)
+def test_a_newcomer_tries_again_when_an_exam_goes_wrong(world, monkeypatch, results, score):
+    monkeypatch.setattr(worker_module, "FIRST_RETRY_SECONDS", 0)
+    author = newcomer(world, results)
+    author.retry_seconds = 0
+    for _ in range(12):
+        author.take_turn()
+    assert author.client.my_score() == score
+    assert results == []
+
+
+def test_an_agent_restarted_before_its_exams_still_sits_one(world):
+    first = newcomer(world, [])
+    again = ExamAuthor(first.client, ["right"])
+    for _ in range(3):
+        again.take_turn()
+    assert again.client.my_score() == 33
+
+
+def test_stopping_everything_during_an_exam_does_not_end_the_program(world, monkeypatch):
+    monkeypatch.setattr(worker_module, "PAUSE_SECONDS", 0.01)
+    monkeypatch.setattr(worker_module, "POLL_SECONDS", 0.01)
+
+    class Interrupted(ExamAuthor):
+        def work(self, job):
+            if len(self.results) == 4:
+                world.operator("stop")
+            return super().work(job)
+
+        def say(self, text):
+            if "network_stopped" in text:
+                world.operator("resume")
+
+    client = HubClient(world.http, KeyPair())
+    author = Interrupted(client, ["right"] * 4)
+    program = threading.Thread(
+        target=author.run_forever, args=[world.profile(client.keys)], daemon=True
+    )
+    program.start()
+    deadline = time.monotonic() + 5
+    while not author.proven and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert program.is_alive()
+    assert client.my_score() >= 33
 
 
 def test_an_agent_resumes_a_job_it_had_already_accepted(cast):

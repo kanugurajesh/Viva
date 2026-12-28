@@ -9,7 +9,7 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError
 
 from viva.hub import seeds
-from viva.hub.discovery import find_partners, owner_of
+from viva.hub.discovery import find_partners, owner_of, why_not
 from viva.hub.gate import Refused
 from viva.hub.network import Network
 from viva.hub.store import OPEN, Agent, Job, JobStatus
@@ -98,6 +98,11 @@ def hire(net: Network, agent: Agent, message: Message, body: HireRequest) -> dic
         raise Refused("wrong_skill", f"{worker.profile.name} does not offer '{body.skill}'")
     if body.task_id:
         _require_place_in_task(net, agent, body.task_id)
+        # RULE: a lead spends somebody else's trust, so it must follow the same rules as discovery.
+        if agent.agent_id == net.store.job(body.task_id).worker:
+            problem = why_not(net, agent, worker, body.skill, body.task_id)
+            if problem:
+                raise Refused("not_eligible", f"{worker.profile.name} cannot be hired: {problem}")
 
     job_id = seeds.new_job_id()
     brief = _make_brief(net, agent, worker, body)

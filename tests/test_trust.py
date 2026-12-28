@@ -76,6 +76,25 @@ def test_ring_members_who_worked_for_a_teacher_can_vouch():
     assert score([*real_work, *ring], "mallory") > 0
 
 
+def test_one_real_job_cannot_be_passed_around_a_ring():
+    """Mallory praises fakes, who praise Mallory back, again and again."""
+    history = [exam("mallory"), receipt("mallory", "teacher")]
+    before = score(history, "mallory")
+    for lap in range(5):
+        fakes = [f"fake{lap}-{n}" for n in range(20)]
+        history += [receipt(fake, "mallory") for fake in fakes]
+        history += [receipt("mallory", fake) for fake in fakes]
+    assert score(history, "mallory") == before
+
+
+def test_fakes_cannot_wash_away_bad_work():
+    history = [exam("mallory"), receipt("mallory", "teacher")]
+    history.append(receipt("mallory", "teacher", passed=False))
+    history += [receipt(f"fake{n}", "mallory") for n in range(50)]
+    history += [receipt("mallory", f"fake{n}") for n in range(50)]
+    assert score(history, "mallory") < HIRING_LINE
+
+
 def test_your_own_agents_cannot_praise_you():
     own = receipt("a", "teacher", requester_owner="a-owner")
     assert score([own], "a") == 0
