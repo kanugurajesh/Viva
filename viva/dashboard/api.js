@@ -1,11 +1,12 @@
 // Talks to the dashboard's server. The secret arrives in the link's #fragment, which browsers
-// never send over the network, and is then kept for this tab only.
+// never send over the network. It is then remembered, so that other tabs and a plain
+// http://127.0.0.1:8400 work too.
 
 const STORAGE_KEY = "viva-token";
 
 const fragment = location.hash.slice(1);
 if (fragment.length > 20) {
-  sessionStorage.setItem(STORAGE_KEY, fragment);
+  localStorage.setItem(STORAGE_KEY, fragment);
   history.replaceState(null, "", location.pathname);
 }
 
@@ -14,13 +15,18 @@ addEventListener("hashchange", () => {
   if (location.hash.length > 21) location.reload();
 });
 
+// Another tab was opened with a newer link, so this one can use it as well.
+addEventListener("storage", (event) => {
+  if (event.key === STORAGE_KEY) location.reload();
+});
+
 async function call(path, options = {}) {
   let response;
   try {
     response = await fetch(`/api/${path}`, {
       ...options,
       headers: {
-        "X-Viva-Token": sessionStorage.getItem(STORAGE_KEY) ?? "",
+        "X-Viva-Token": localStorage.getItem(STORAGE_KEY) ?? "",
         ...(options.body ? { "Content-Type": "application/json" } : {}),
       },
     });

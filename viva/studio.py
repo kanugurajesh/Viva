@@ -32,6 +32,10 @@ from viva.teacher import BadResults, Desk, read_results
 from viva.timeline import describe, mark
 from viva.trust import HIRING_LINE, Standing, standings
 
+NO_KEY = (
+    "This page needs its secret key. In the terminal where Viva is running, copy the whole link, "
+    "including the part after #, and open that."
+)
 DASHBOARD = Path(__file__).parent / "dashboard"
 RIVAL = CLASSROOM["rival-author"]
 OPERATIONS = {"+": "Adding", "-": "Subtracting", "×": "Multiplying", "÷": "Dividing"}
@@ -262,7 +266,7 @@ def create_studio(studio: Studio, token: str) -> FastAPI:
 
     def person_in_charge(x_viva_token: Annotated[str, Header()] = "") -> None:
         if not secrets.compare_digest(x_viva_token.encode(), token.encode()):
-            raise HTTPException(403, "Open the dashboard with the full link printed at startup")
+            raise HTTPException(403, NO_KEY)
 
     guarded = [Depends(person_in_charge)]
 

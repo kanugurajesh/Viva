@@ -66,8 +66,7 @@ async function refresh() {
 async function keepUpToDate() {
   try {
     await refresh();
-    if (connectionLost) say("");
-    connectionLost = false;
+    if (connectionLost) location.reload(); // it may be a new network, with a new timeline
   } catch (problem) {
     connectionLost = true;
     say(problem.message);

@@ -6,9 +6,9 @@ import time
 import pytest
 
 from viva.agents.roster import CLASSROOM
-from viva.cli import run_dashboard
+from viva.cli import run_dashboard, start_afresh
 from viva.hub.store import JobStatus
-from viva.launch import LaunchError, LocalNetwork
+from viva.launch import LaunchError, LocalNetwork, token_in
 from viva.samples import sample_class
 from viva.studio import Studio
 
@@ -62,6 +62,16 @@ def test_a_second_start_leaves_the_running_network_alone(home):
         with pytest.raises(LaunchError, match="already running"):
             run_dashboard(args)
         assert (home / "network" / "hub.url").read_text() == network.url
+
+
+def test_starting_afresh_keeps_the_dashboards_link(home):
+    folder = home / "network"
+    token = token_in(folder)
+    (folder / "hub.db").write_text("the old record")
+    start_afresh(folder)
+    assert token_in(folder) == token
+    assert not (folder / "hub.db").exists()
+    assert len(list((home / "runs").glob("old-network-*/hub.db"))) == 1, "the old one is kept"
 
 
 def test_a_port_in_use_is_explained(home):

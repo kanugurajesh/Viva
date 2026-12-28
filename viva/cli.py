@@ -65,6 +65,14 @@ def is_running(folder: Path) -> bool:
         return False
 
 
+def start_afresh(folder: Path) -> None:
+    """New agents and a new record, but the same person in charge, so open tabs go on working."""
+    token = token_in(folder)
+    folder.rename(fresh_home("old-network"))
+    folder.mkdir()
+    (folder / "operator.token").write_text(token)
+
+
 def run_dashboard(args: argparse.Namespace) -> int:
     folder = dashboard_network()
     # Checked first: a second start would take over the files that `viva stop` needs.
@@ -73,7 +81,7 @@ def run_dashboard(args: argparse.Namespace) -> int:
     if is_listening(args.port):
         raise LaunchError(f"Port {args.port} is in use. Pick another, such as --port 8500")
     if args.fresh and folder.exists():
-        folder.rename(fresh_home("old-network"))
+        start_afresh(folder)
     pause = 0 if make_brain().mode == "live" else args.pause
     with LocalNetwork(folder, CLASSROOM, replay_pause=pause) as network:
         token = token_in(folder)
