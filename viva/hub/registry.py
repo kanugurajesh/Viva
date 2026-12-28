@@ -6,7 +6,7 @@ from viva.hub.gate import Refused
 from viva.hub.jobs import cancel_jobs_of
 from viva.hub.network import Network
 from viva.identity import id_of, verify
-from viva.models import Message, SignedProfile
+from viva.models import Message, Profile, SignedProfile
 
 LOOKALIKES = str.maketrans({"0": "o", "1": "l", "i": "l", " ": None, "-": None})
 
@@ -47,6 +47,10 @@ def register(net: Network, message: Message) -> dict:
     current = store.agent(message.sender)
     if current and current.profile.owner_key != profile.owner_key:
         raise Refused("owner_changed", "An agent cannot move to a different owner")
+    if _owner_name_is_taken(net, profile):
+        raise Refused(
+            "owner_name_taken", f"The owner '{profile.owner_name}' is known by a different key"
+        )
     if current and profile.version <= current.profile.version:
         if profile == current.profile:
             return {"agent_id": message.sender, "status": "already registered"}
@@ -57,6 +61,15 @@ def register(net: Network, message: Message) -> dict:
         "registered", message.sender, message.why, name=profile.name, owner=profile.owner_name
     )
     return {"agent_id": message.sender, "status": "registered"}
+
+
+def _owner_name_is_taken(net: Network, profile: Profile) -> bool:
+    """An owner may have many agents, but nobody else may borrow its good name."""
+    wanted = name_key(profile.owner_name)
+    return any(
+        name_key(agent.profile.owner_name) == wanted and agent.owner != profile.owner_key
+        for agent in net.store.agents()
+    )
 
 
 def revoke(net: Network, message: Message) -> dict:

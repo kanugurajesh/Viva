@@ -130,12 +130,16 @@ def right_answers(brief: dict[str, Any]) -> dict[str, Any]:
 
 
 def do_job(
-    account: HubClient, job_id: str, change: Callable[[Quiz, Misconception], Quiz] | None = None
+    account: HubClient,
+    job_id: str,
+    change: Callable[[Quiz, Misconception], Quiz] | None = None,
+    answers: list[str] | None = None,
 ) -> None:
+    """Do one job. `change` spoils a quiz, and `answers` replaces a checker's own work."""
     job = next(job for job in account.act("inbox")["jobs"] if job["job_id"] == job_id)
     account.act("accept", {"job_id": job_id})
     if job["skill"] == Skill.CHECK_QUIZ:
-        output = right_answers(job["brief"])
+        output = {"answers": answers} if answers else right_answers(job["brief"])
     else:
         brief = job["brief"]
         output = sound_quiz(brief["misconception"], brief["question_count"])

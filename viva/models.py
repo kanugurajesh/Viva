@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 HUB = "viva-hub"
 HexKey = Field(pattern=r"^[0-9a-f]{64}$")
 HexSignature = Field(pattern=r"^[0-9a-f]{128}$")
+# Plain ASCII only: look-alike letters from other alphabets are a classic disguise.
+PlainName = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 -]{1,58}$")
 
 
 class Skill(StrEnum):
@@ -32,12 +34,11 @@ class Profile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     public_key: str = HexKey
-    # Plain ASCII only: look-alike letters from other alphabets are a classic disguise.
-    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 -]{1,38}$")
+    name: str = PlainName
     description: str = Field(max_length=300)
     skills: list[Skill] = Field(description="Empty for people who only post tasks")
     permissions: list[Permission]
-    owner_name: str = Field(min_length=1, max_length=60)
+    owner_name: str = PlainName
     owner_key: str = HexKey
     version: int = Field(ge=1)
 

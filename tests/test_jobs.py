@@ -124,8 +124,11 @@ def test_hidden_seeds_look_like_real_jobs_and_catch_bad_agents(cast):
     first, second = cast.author.act("inbox")["jobs"]
     assert set(first) == set(second) == {"job_id", "skill", "brief", "status"}
     assert set(first["brief"]) == set(second["brief"])
+    for job in (first, second):
+        assert cast.author.act("accept", {"job_id": job["job_id"]}) == {"job_id": job["job_id"]}
     seed = first["job_id"] if second["job_id"] == quiz else second["job_id"]
-    do_job(cast.author, seed, change=spoil)
+    mistake = next(j["brief"]["misconception"] for j in (first, second) if j["job_id"] == seed)
+    cast.author.act("deliver", {"job_id": seed, "output": spoil(quiz_for(mistake))})
     assert cast.score(cast.author) < 30
 
 
@@ -239,12 +242,48 @@ def test_a_failed_newcomer_can_recover_through_exams(cast):
     assert cast.score(newcomer) == 30
 
 
-def test_an_author_and_checker_who_lie_together_are_caught_when_the_teacher_objects(cast):
+def lie_together(cast):
+    """The author hands in a wrong answer, and the checker backs it."""
     task, mistake = cast.start_task()
     quiz = cast.hire_author(task, mistake)
     do_job(cast.author, quiz, change=spoil)
     answers = [question["answer"] for question in spoil(quiz_for(mistake))["questions"]]
     do_job(cast.checker, cast.hire_checker(task, quiz), change=lambda out: {"answers": answers})
+    return task, mistake, quiz
+
+
+def test_a_random_second_look_catches_an_author_and_checker_who_lie_together(cast):
+    cast.world.net.second_look_rate = 1
+    _, _, quiz = lie_together(cast)
+    assert cast.status(quiz) == "failed", "the teacher must never see it"
+    assert cast.score(cast.author) < 30
+    assert cast.score(cast.checker) < 30
+
+
+def test_a_random_second_look_finds_what_an_honest_checker_missed(cast):
+    cast.world.net.second_look_rate = 1
+    task, _ = cast.start_task()
+    quiz = cast.hire_author(task, Misconception.ADDS_DENOMINATORS)
+    off_topic = quiz_for(Misconception.FLIPS_FIRST_FRACTION)
+    do_job(cast.author, quiz, change=lambda output: off_topic)
+    before = cast.score(cast.checker)
+    do_job(cast.checker, cast.hire_checker(task, quiz))
+    assert cast.status(quiz) == "failed"
+    assert cast.score(cast.checker) == before, "its own answers were right"
+
+
+def test_a_random_second_look_costs_honest_agents_nothing(cast):
+    cast.world.net.second_look_rate = 1
+    task, mistake = cast.start_task()
+    quiz = cast.hire_author(task, mistake)
+    do_job(cast.author, quiz)
+    do_job(cast.checker, cast.hire_checker(task, quiz))
+    assert "second look found nothing wrong" in cast.world.last_event().why
+    assert cast.finish(task, mistake, quiz) == {"status": "accepted"}
+
+
+def test_an_author_and_checker_who_lie_together_are_caught_when_the_teacher_objects(cast):
+    task, mistake, quiz = lie_together(cast)
     assert cast.status(quiz) == "passed", "nobody inside the task objected"
 
     lead_before = cast.score(cast.lead)

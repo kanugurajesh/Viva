@@ -16,7 +16,7 @@ class World:
 
     def __init__(self, store: Store | None = None):
         self.store = store or Store()
-        self.net = Network(self.store, surprise_rate=0)
+        self.net = Network(self.store, surprise_rate=0, second_look_rate=0)
         self.http = TestClient(create_app(self.net, operator_token="test-token"))
 
     def profile(self, keys, owner=None, name="Quiz Author", **changes):

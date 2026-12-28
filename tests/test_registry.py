@@ -16,6 +16,26 @@ def test_lookalike_names_are_refused(world, copy):
         world.join(copy)
 
 
+@pytest.mark.parametrize("copy", ["Northside Quiz Lab", "northside quiz-lab", "N0rthside Quiz Lab"])
+def test_nobody_can_borrow_another_owners_name(world, copy):
+    owner = KeyPair()
+    world.join("Quiz Author", owner=owner, owner_name="Northside Quiz Lab")
+    with refused("owner_name_taken"):
+        world.join("Stranger", owner_name=copy)
+    world.join("Second Agent", owner=owner, owner_name="Northside Quiz Lab")
+
+
+def test_an_agent_cannot_rename_its_owner_to_a_trusted_one(world):
+    world.join("Quiz Author", owner_name="Northside Quiz Lab")
+    owner, client = KeyPair(), HubClient(world.http, KeyPair())
+    client.register(world.profile(client.keys, owner, name="Stranger"))
+    renamed = world.profile(
+        client.keys, owner, name="Stranger", owner_name="Northside Quiz Lab", version=2
+    )
+    with refused("owner_name_taken"):
+        client.register(renamed)
+
+
 def test_agent_cannot_give_itself_permissions(world):
     client = HubClient(world.http, KeyPair())
     signed = world.profile(client.keys)

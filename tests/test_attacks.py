@@ -22,7 +22,7 @@ def trust(report):
 
 def test_impersonation(tmp_path):
     report = run_attack("impersonation", tmp_path)
-    assert report.survived and len(report.steps) == 5
+    assert report.survived and len(report.steps) == 6
     assert trust(report) == {"Mallory (attacker)": (47, 8), "Quiz Author (victim)": (43, 43)}
     assert "the thief was refused" in " ".join(report.notes)
 
@@ -41,6 +41,9 @@ def test_bad_work(tmp_path):
     assert report.survived
     assert trust(report)["Shady Author (attacker)"] == (47, 26)
     assert "hired Quiz Author instead" in report.steps[1].response
+    nonsense, lying_pair = report.stronger
+    assert nonsense.got_through
+    assert "a random second look caught" in lying_pair.response.lower()
 
 
 def test_reports_admit_it_when_something_gets_through(capsys):

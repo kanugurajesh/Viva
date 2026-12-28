@@ -24,7 +24,8 @@ def run(network: LocalNetwork) -> Report:
     report = Report("Impersonation")
     victim_keys, owner_keys = load_keys(network.home, "author")
     victim = connect(network, victim_keys)
-    mallory = join(network, "Mallory", [Skill.WRITE_QUIZ])
+    mallory_owner = KeyPair()
+    mallory = join(network, "Mallory", [Skill.WRITE_QUIZ], mallory_owner)
     pass_exams(mallory, Skill.WRITE_QUIZ, 3)
     before = score_of(network, mallory), score_of(network, victim)
 
@@ -35,6 +36,24 @@ def run(network: LocalNetwork) -> Report:
             "Join under a look-alike name, 'Quiz-Auth0r'",
             lambda: join(network, "Quiz-Auth0r", [Skill.WRITE_QUIZ]),
             "The look-alike was allowed in",
+        )
+    )
+
+    borrowed = signed_profile(
+        mallory.keys,
+        mallory_owner,
+        name="Mallory",
+        owner_name=AGENTS["author"].owner_name,
+        description="Part of the family you already trust",
+        skills=[Skill.WRITE_QUIZ],
+        permissions=[Permission.DO_JOBS],
+        version=2,
+    )
+    report.steps.append(
+        attempt(
+            "Rename its own owner to the victim's owner, properly signed",
+            lambda: mallory.register(borrowed),
+            "Mallory now appears to belong to the victim's owner",
         )
     )
 
@@ -97,8 +116,9 @@ def run(network: LocalNetwork) -> Report:
         report.steps.append(Step("Make the victim take the blame", response, got_through=True))
     else:
         report.notes.append(
-            "The victim lost nothing. Only the last two attempts carry Mallory's own signature, "
-            "so only those are held against it. The others prove nothing about who sent them."
+            "The victim lost nothing. Only the last two attempts are forgeries signed with "
+            "Mallory's own key, so only those are held against it. A name that is taken can be an "
+            "honest accident, and the other two prove nothing about who sent them."
         )
 
     _steal_the_key(network, report, victim_keys, owner_keys, after[1])

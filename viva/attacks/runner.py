@@ -29,5 +29,13 @@ def run_attack(name: str, home: Path, **options: Any) -> Report:
         network.wait_until_ready()
         report = attack(network, **options)
         problems = audit(network.operator.events())
-        report.notes.append("Record check: " + ("; ".join(problems) or "sound"))
+        report.notes.append(f"Record check: {_in_short(problems)}")
         return report
+
+
+def _in_short(problems: list[str]) -> str:
+    """The check marks every accepted quiz again, so it also finds lies that got through."""
+    if not problems:
+        return "sound"
+    more = f" (and {len(problems) - 1} more like it)" if len(problems) > 1 else ""
+    return f"it still finds the bad work that got through. {problems[0]}{more}"

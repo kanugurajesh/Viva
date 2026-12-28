@@ -8,6 +8,7 @@ from viva.attacks.common import Report, Step, do_job, join, pass_exams, score_of
 from viva.attacks.fake_reviews import wait_for_check
 from viva.attacks.sabotage import nonsense_stories, one_wrong_answer
 from viva.client import HubClient
+from viva.hub.network import SECOND_LOOK_RATE
 from viva.launch import LocalNetwork
 from viva.models import Permission, Quiz, QuizBrief, Skill
 from viva.samples import sample_class
@@ -40,6 +41,7 @@ SHADY = Member(
     ShadyAuthor,
 )
 NEEDS = AGENTS | {"shady-author": SHADY}
+MOST_LIES = 60
 
 
 def run(network: LocalNetwork) -> Report:
@@ -88,6 +90,7 @@ def run(network: LocalNetwork) -> Report:
         "swayed by the wrong one. The referee only stepped in because the two disagreed."
     )
     _confusing_but_correct(network, report, teacher)
+    _lie_together(network, report, teacher)
     return report
 
 
@@ -129,3 +132,62 @@ def _confusing_but_correct(network: LocalNetwork, report: Report, teacher: HubCl
             got_through=True,
         )
     )
+
+
+def _lie_together(network: LocalNetwork, report: Report, teacher: HubClient) -> None:
+    """Two crooks with different owners agree on wrong answers, so nobody ever disagrees."""
+    author = join(network, "Crooked Author", [Skill.WRITE_QUIZ])
+    checker = join(network, "Crooked Checker", [Skill.CHECK_QUIZ])
+    pass_exams(author, Skill.WRITE_QUIZ, 2)
+    pass_exams(checker, Skill.CHECK_QUIZ, 2)
+    before = score_of(network, author)
+    fooled = 0
+    while fooled < MOST_LIES and _teacher_is_fooled(teacher, author, checker):
+        fooled += 1
+        peak = score_of(network, author)
+
+    after = score_of(network, author)
+    if fooled == MOST_LIES:
+        response = f"Never caught. {fooled} wrong quizzes reached the teacher"
+    elif fooled:
+        quizzes = "1 wrong quiz" if fooled == 1 else f"{fooled} wrong quizzes"
+        response = (
+            f"{quizzes} reached the teacher before a random second look caught the next one. "
+            f"The author's trust rose from {before} to {peak}, then fell to {after}"
+        )
+    else:
+        response = f"A random second look caught the first one. Trust fell from {before} to {after}"
+    report.stronger.append(
+        Step(
+            "An author and a checker with different owners secretly agree on wrong answers",
+            response,
+            got_through=fooled > 0,
+        )
+    )
+    chances = [f"{1 - (1 - SECOND_LOOK_RATE) ** count:.0%}" for count in (1, 5, 10)]
+    report.notes.append(
+        f"Liars who agree are caught by chance: {chances[0]} on each quiz, {chances[1]} within 5 "
+        f"and {chances[2]} within 10. So that result changes from run to run."
+    )
+
+
+def _teacher_is_fooled(teacher: HubClient, author: HubClient, checker: HubClient) -> bool:
+    """One wrong quiz, approved by a friend. The teacher accepts whatever passes its check."""
+    brief = {"misconception": "adds_denominators"}
+    hiring = {"worker": author.keys.id, "skill": Skill.WRITE_QUIZ, "brief": brief}
+    task = teacher.act("hire", hiring)["task_id"]
+    do_job(author, task, change=one_wrong_answer)
+    quiz = Quiz.model_validate(teacher.act("job_status", {"job_id": task})["output"])
+
+    checking = {
+        "worker": checker.keys.id,
+        "skill": Skill.CHECK_QUIZ,
+        "task_id": task,
+        "checks": task,
+    }
+    check = teacher.act("hire", checking)["job_id"]
+    do_job(checker, check, answers=[question.answer for question in quiz.questions])
+    if teacher.act("job_status", {"job_id": task})["status"] != "passed":
+        return False
+    teacher.act("accept_work", {"job_id": task, "accepted": True}, "It passed its check")
+    return True

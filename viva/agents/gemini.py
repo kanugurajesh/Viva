@@ -5,6 +5,9 @@ import time
 from pathlib import Path
 
 from google import genai
+
+# Private, but the SDK has no public path for these yet: googleapis/python-genai issue 3606.
+# The exact SDK version is fixed in uv.lock.
 from google.genai import _interactions_errors as model_errors
 from pydantic import BaseModel, ValidationError
 
