@@ -7,7 +7,8 @@ from fastapi.testclient import TestClient
 
 from viva.agents.roster import CLASSROOM
 from viva.launch import LocalNetwork
-from viva.studio import Studio, create_studio
+from viva.models import Skill
+from viva.studio import Studio, _team_ready, create_studio
 
 TOKEN = "a-secret-for-the-test"
 PROTECTED = [
@@ -39,7 +40,6 @@ def app(tmp_path_factory):
 @pytest.fixture(scope="module")
 def page(app):
     with TestClient(app, headers={"X-Viva-Token": TOKEN}) as client:
-        assert not state(client)["team_ready"]  # newcomers have to prove themselves first
         wait_for(lambda: state(client)["team_ready"])
         yield client
 
@@ -55,6 +55,13 @@ def wait_for(ready, seconds=40):
             return found
         time.sleep(0.2)
     raise AssertionError("This took too long")
+
+
+def test_no_task_can_start_until_every_part_has_a_proven_agent():
+    team = [{"skills": [skill], "score": 33} for skill in Skill]
+    assert _team_ready(team)
+    team[1]["score"] = 0  # still sitting its first exam
+    assert not _team_ready(team)
 
 
 def attack(page, path, body):
