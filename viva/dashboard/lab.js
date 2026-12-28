@@ -1,7 +1,7 @@
 // The attack lab: the three attacks from the brief, and two a visitor designs.
 
 import { get, post } from "./api.js";
-import { trustChart } from "./chart.js";
+import { chartWidth, trustChart } from "./chart.js";
 import { h, mark, renderIfChanged } from "./dom.js";
 
 const view = document.getElementById("page-lab");
@@ -32,11 +32,13 @@ export async function updateLab(state) {
     if (slot.wasRunning && running !== name) reports = (await get("attacks")).reports;
     slot.wasRunning = running === name;
     slot.button.disabled = Boolean(running);
-    renderIfChanged(slot.report, { running: running === name, problem: slot.started && problem, report: reports[name] }, (data) => {
+    if (slot.report.clientWidth) slot.width = chartWidth(slot.report.clientWidth); // 0 while the page is hidden
+    const width = reports[name]?.chart.trust ? slot.width : null;
+    renderIfChanged(slot.report, { running: running === name, problem: slot.started && problem, report: reports[name], width }, (data) => {
       slot.report.classList.toggle("waiting", data.running || !data.report);
       if (data.running) return h("p", { role: "status" }, "Running. Agents are starting up and sitting their exams.");
       if (data.problem) return h("p", {}, data.problem);
-      return data.report ? showReport(data.report, name.startsWith("your-")) : h("p", {}, "Not run yet. It takes about 10 seconds.");
+      return data.report ? showReport(data.report, name.startsWith("your-"), width) : h("p", {}, "Not run yet. It takes about 10 seconds.");
     });
   }
 }
@@ -44,7 +46,7 @@ export async function updateLab(state) {
 function attack(name, title, brief, controls, label, start, act) {
   const button = h("button", { type: "button", class: "button" }, label);
   const report = h("div", { class: "report waiting" });
-  const slot = { button, report, wasRunning: false, started: false };
+  const slot = { button, report, width: 640, wasRunning: false, started: false };
   slots.set(name, slot);
   button.addEventListener("click", () => {
     for (const other of slots.values()) other.started = other === slot;
@@ -92,7 +94,7 @@ function yourMessage(signers, act) {
 
 const RESULT = { blocked: ["tick", "Blocked"], "GOT THROUGH": ["cross", "Got through"], allowed: ["dash", "Allowed"] };
 
-function showReport(report, yours) {
+function showReport(report, yours, width) {
   return [
     h("div", {}, h("h3", {}, yours ? "What you tried" : "What the bad agent tried"), findings(report.steps)),
     h(
@@ -106,7 +108,7 @@ function showReport(report, yours) {
       ),
     ),
     report.stronger.length ? h("div", {}, h("h3", {}, "What still gets through"), findings(report.stronger)) : null,
-    ...(report.chart.trust ? [h("div", { class: "stack" }, trustChart(report.chart))] : []),
+    ...(report.chart.trust ? [h("div", { class: "stack" }, trustChart(report.chart, width))] : []),
     ...report.notes.map((note) => h("p", {}, note)),
   ].filter(Boolean);
 }

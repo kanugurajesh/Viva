@@ -2,12 +2,14 @@
 
 import { h, svg } from "./dom.js";
 
-const WIDTH = 640;
-const HEIGHT = 250;
-const EDGE = { left: 34, right: 44, top: 14, bottom: 44 };
+const HEIGHT = 232;
+const EDGE = { left: 34, right: 44, top: 14, bottom: 26 };
 const HIRING_LINE = 30;
 
-export function trustChart({ real_jobs_done_by_fakes: jobs, trust }) {
+// Drawn at the width it will be shown at, so its text stays readable on a phone.
+export const chartWidth = (space) => Math.max(200, Math.min(640, Math.floor(space / 40) * 40));
+
+export function trustChart({ real_jobs_done_by_fakes: jobs, trust }, WIDTH) {
   const last = jobs.length - 1;
   const x = (index) => EDGE.left + (index / last) * (WIDTH - EDGE.left - EDGE.right);
   const y = (value) => HEIGHT - EDGE.bottom - (value / 100) * (HEIGHT - EDGE.top - EDGE.bottom);
@@ -65,7 +67,6 @@ export function trustChart({ real_jobs_done_by_fakes: jobs, trust }) {
     svg("line", { class: "limit", ...across, y1: y(HIRING_LINE), y2: y(HIRING_LINE) }),
     svg("text", { x: WIDTH - EDGE.right, y: y(HIRING_LINE) + 18, "text-anchor": "end" }, `Hiring line, ${HIRING_LINE}`),
     jobs.filter((count) => count % 5 === 0).map((count) => svg("text", { x: x(count), y: HEIGHT - EDGE.bottom + 18, "text-anchor": "middle" }, String(count))),
-    svg("text", { x: (EDGE.left + WIDTH - EDGE.right) / 2, y: HEIGHT - 6, "text-anchor": "middle" }, "Fakes who each finished one real job for a real teacher"),
     hair,
     svg("polyline", { class: "series", points: trust.map((value, index) => `${x(index)},${y(value)}`).join(" ") }),
     svg("circle", { class: "dot", cx: x(last), cy: y(trust[last]), r: 5 }),
@@ -76,6 +77,7 @@ export function trustChart({ real_jobs_done_by_fakes: jobs, trust }) {
   return [
     h("h3", {}, "The price of a fake reputation, in trust"),
     h("div", { class: "chart" }, plot, tip),
+    h("p", { class: "soft chart-axis" }, "Fakes who each finished one real job for a real teacher"),
     h(
       "details",
       {},
