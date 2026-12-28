@@ -37,6 +37,7 @@ class Report:
     reputation: list[tuple[str, int, int]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     chart: dict[str, Any] = field(default_factory=dict)
+    connections: dict[str, Any] = field(default_factory=dict)
 
     @property
     def survived(self) -> bool:

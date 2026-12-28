@@ -22,6 +22,7 @@ from viva.agents.roster import BOASTER, CLASSROOM, load_keys
 from viva.attacks import lab
 from viva.attacks.runner import run_attack
 from viva.client import HubClient, HubRefused
+from viva.connections import connections
 from viva.hub.store import Event, JobStatus, to_receipt
 from viva.launch import LaunchError, LocalNetwork
 from viva.models import Misconception, Skill, StudentAnswer
@@ -68,7 +69,8 @@ class Studio:
         stops = [e for e in events if e.kind in ("stopped", "resumed")]
         whole = [e for e in stops if e.data["target"] == "network"]
         stopped = bool(whole) and whole[-1].kind == "stopped"
-        agents = [agent for agent in self.network.operator.agents() if agent["skills"]]
+        everyone = self.network.operator.agents()
+        agents = [agent for agent in everyone if agent["skills"]]
         agents.sort(key=_team_order)
         return {
             "mode": self.mode,
@@ -78,6 +80,7 @@ class Studio:
             "team_ready": _team_ready(agents),
             "exam_problem": None if _team_ready(agents) else _exam_problem(events),
             "task": self.task(events, stopped),
+            "connections": connections(events, everyone),
             "attack": {"running": self.running_attack, "problem": self.attack_problem},
         }
 

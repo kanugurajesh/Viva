@@ -5,6 +5,7 @@ import { get, post } from "./api.js";
 import { renderIfChanged } from "./dom.js";
 import { setUpHome } from "./home.js";
 import { setUpLab, updateLab } from "./lab.js";
+import { mapWidth, trustMap } from "./map.js";
 import { loadClasses, showTask } from "./task.js";
 import { addEntries, setTask, showLatest } from "./timeline.js";
 
@@ -15,6 +16,7 @@ const stopAll = find("stop-all");
 const notice = find("notice");
 const menuButton = find("menu-button");
 let lastSeen = 0;
+let mapSpace = 1240;
 let networkStopped = false;
 let connectionLost = false;
 
@@ -49,6 +51,9 @@ async function refresh() {
   stopAll.classList.toggle("stop", !networkStopped);
   stopAll.classList.toggle("go", networkStopped);
   renderIfChanged(find("agents"), { agents: state.agents, hiring_line: state.hiring_line, network_stopped: state.network_stopped }, (data) => notebooks(data, act));
+  const map = find("map");
+  if (map.clientWidth) mapSpace = mapWidth(map.clientWidth); // 0 while the page is hidden
+  renderIfChanged(map, { connections: state.connections, mapSpace }, () => trustMap(state.connections, mapSpace));
   const yourTurn = state.task?.status === "delivered";
   find("your-turn").hidden = !yourTurn;
   menuButton.classList.toggle("has-news", yourTurn);

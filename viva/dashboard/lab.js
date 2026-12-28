@@ -3,6 +3,7 @@
 import { get, post } from "./api.js";
 import { chartWidth, trustChart } from "./chart.js";
 import { h, mark, renderIfChanged } from "./dom.js";
+import { mapWidth, trustMap } from "./map.js";
 
 const view = document.getElementById("page-lab");
 const slots = new Map();
@@ -107,10 +108,23 @@ function showReport(report, yours, width) {
         report.reputation.map(([name, before, after]) => h("tr", {}, h("td", {}, name), h("td", { class: "number" }, String(before)), h("td", { class: "number" }, h("strong", {}, String(after))))),
       ),
     ),
+    report.connections.people ? fakeMap(report.connections, width) : null,
     report.stronger.length ? h("div", {}, h("h3", {}, "What still gets through"), findings(report.stronger)) : null,
     ...(report.chart.trust ? [h("div", { class: "stack" }, trustChart(report.chart, width))] : []),
     ...report.notes.map((note) => h("p", {}, note)),
   ].filter(Boolean);
+}
+
+function fakeMap({ people, links }, width) {
+  const working = new Set(links.flatMap((link) => [link.from, link.to]));
+  const shown = people.filter((person) => person.is_teacher || working.has(person.id));
+  return h(
+    "div",
+    {},
+    h("h3", {}, "Why the praise is worth nothing"),
+    h("p", { class: "soft" }, "Mallory is in the middle, with its fake accounts around it. No blue line joins them to the teacher, so they have no trust to pass on."),
+    h("div", { class: "map-body" }, trustMap({ people: shown, links }, mapWidth(width))),
+  );
 }
 
 function findings(steps) {

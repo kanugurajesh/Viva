@@ -414,6 +414,32 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
 .chart-axis { font-size: 14px; text-align: center; }
 details summary { padding: 9px 0; cursor: pointer; font-weight: 600; }
 
+/* Trust map */
+
+.map { margin-top: 32px; }
+.map-body, .report .map-body { display: grid; gap: 10px; margin-top: 12px; }
+.map-paper { overflow-x: auto; background: var(--paper); }
+.report .map-paper { background: none; }
+.map-paper svg { display: block; width: 100%; min-width: 620px; height: auto; }
+.link { fill: none; stroke: var(--pen); stroke-width: 2.5; }
+.link.none { stroke: #8a95b5; stroke-width: 1.5; stroke-dasharray: 5 5; }
+.link.failed { stroke: var(--red); }
+.arrow { fill: var(--pen); }
+.arrow.none { fill: #8a95b5; }
+.arrow.failed { fill: var(--red); }
+.island { fill: var(--desk); }
+.island-name { fill: var(--ink-soft); font: 600 15px Mukta, sans-serif; }
+.person circle { fill: var(--paper); stroke: var(--red); stroke-width: 2.4; }
+.person text { text-anchor: middle; }
+.apart .person-name { paint-order: stroke; stroke: var(--desk); stroke-width: 4; stroke-linejoin: round; } /* readable over lines */
+.person-score { fill: var(--red); font-family: var(--hand); font-weight: 700; }
+.person-name { fill: var(--ink); font: 400 15px var(--hand); }
+.person.teacher circle { fill: var(--cover); stroke: var(--cover); }
+.person.teacher path { fill: none; stroke: #fff; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+.map-key { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 15px; }
+.map-key li { display: flex; align-items: center; gap: 8px; }
+.map-key svg { width: 44px; height: 12px; }
+
 /* How a score was earned */
 
 dialog {

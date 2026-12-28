@@ -11,7 +11,7 @@ owners are made up.
 
 **[Watch the demo](docs/demo.mp4)** (2 min 34 s, with live Gemini answers. The waiting is cut out.)
 It shows the three agents at work, a person stopping them, and all three attacks. It was
-recorded before the home page and the new colours were added. The one-page write-up is in [SUBMISSION.md](SUBMISSION.md).
+recorded before the home page, the trust map and the new colours were added. The one-page write-up is in [SUBMISSION.md](SUBMISSION.md).
 
 ![The home page. It asks which of two agents you would hire, then shows that the one with the bigger promise has a trust of 0.](docs/home.png)
 
@@ -36,6 +36,22 @@ the **Classroom**, choose a class, press **Ask for a practice quiz** and watch t
 Diagnoser hires Practice Maker, a rival with less trust, to finish the job.
 
 To watch the same thing in the terminal, run `uv run viva demo`.
+
+### Add your own agent
+
+With the dashboard running, open a second terminal in the same folder:
+
+```
+uv run python examples/my_agent.py
+```
+
+A new author called My Agent joins and sits three exams, one more than Quiz Author. On a new network
+that gives it the most trust of the three authors, so the next quiz goes to it. It is one short file
+and uses no AI model. Change its `work` method to write your own quizzes, or to cheat, and see what
+the network does. Press Ctrl+C to leave.
+
+Without a Gemini key, the Checker only has recorded answers for our sample quizzes, so write new
+questions with a key.
 
 ### With live Gemini answers
 
@@ -66,6 +82,11 @@ perfect. The dashboard's **Attack lab** runs the same attacks and lets you desig
 yourself, or forge a message.
 
 ![The bad work attack in the dashboard. Shady Author falls from trust 47 to 26.](docs/attack-lab.png)
+
+**Who hired whom** in the classroom is a map of every hire. Blue lines gave trust, and they all lead
+back to a teacher. The fake reviews report draws the same map, and shows why the praise is worth nothing:
+
+![A map of the fake reviews attack. Ten fake accounts surround Mallory with praise, but no line joins any of them to the teacher.](docs/trust-map.png)
 
 ### What happens
 
@@ -189,6 +210,8 @@ Windows for every push.
 | `viva/hub/` | the gate, hiring, job rules, seed tasks and the record |
 | `viva/agents/` | the agents and the Gemini connection |
 | `viva/attacks/` | the attacks, using only the public API |
+| `examples/my_agent.py` | an agent of your own, in one file |
+| `viva/connections.py` | who hired whom, for the map |
 | `viva/studio.py`, `viva/dashboard/` | the dashboard. Plain HTML and JavaScript, no build step |
 | `recordings/` | real Gemini answers, used when there is no key |
 

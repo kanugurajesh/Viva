@@ -39,7 +39,7 @@ const shown = new WeakMap();
 export function renderIfChanged(node, data, render) {
   const key = JSON.stringify(data);
   if (shown.get(node) === key) return false;
+  node.replaceChildren(...[render(data)].flat().filter(Boolean));
   shown.set(node, key);
-  node.replaceChildren(...[render(data)].flat());
   return true;
 }

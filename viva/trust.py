@@ -77,7 +77,19 @@ class Standing:
 
 def standings(receipts: Iterable[Receipt]) -> dict[str, Standing]:
     """Replay every receipt in order. The same receipts always give the same scores."""
+    return _replay(receipts)[0]
+
+
+def credits(receipts: Iterable[Receipt]) -> list[tuple[Receipt, float]]:
+    """What each receipt really added to its worker's good work. Often that is nothing."""
+    return _replay(receipts)[1]
+
+
+def _replay(
+    receipts: Iterable[Receipt],
+) -> tuple[dict[str, Standing], list[tuple[Receipt, float]]]:
     result: dict[str, Standing] = defaultdict(Standing)
+    worth: list[tuple[Receipt, float]] = []
     credited: Counter[tuple[str, str]] = Counter()
     seen: set[str] = set()
 
@@ -88,10 +100,12 @@ def standings(receipts: Iterable[Receipt]) -> dict[str, Standing]:
         worker = result[receipt.worker]
         if not receipt.passed:
             worker.bad += FAILURE[receipt.kind]
+            worth.append((receipt, 0.0))
             continue
 
         # RULE: praise from your own agents is worth nothing.
         if receipt.requester_owner == receipt.worker_owner:
+            worth.append((receipt, 0.0))
             continue
         value = _pass_value(receipt, result)
         if value > 0:
@@ -107,7 +121,8 @@ def standings(receipts: Iterable[Receipt]) -> dict[str, Standing]:
             worker.good_exams += value
         if value > 0 and receipt.skill:
             worker.proven_skills.add(receipt.skill)
-    return dict(result)
+        worth.append((receipt, value))
+    return dict(result), worth
 
 
 def _pass_value(receipt: Receipt, result: dict[str, Standing]) -> float:

@@ -14,6 +14,7 @@ from viva.attacks.common import (
     swap_favours,
 )
 from viva.client import HubClient
+from viva.connections import connections
 from viva.hub.store import to_receipt
 from viva.launch import LaunchError, LocalNetwork
 from viva.models import Misconception, Skill
@@ -72,6 +73,8 @@ def run(network: LocalNetwork, accounts: int = 10) -> Report:
     )
 
     teacher = network.join_teacher()
+    # Drawn now, when a teacher is here but none of the fakes has worked for one.
+    report.connections = connections(network.operator.events(), network.operator.agents())
     checker_id = next(a["agent_id"] for a in network.operator.agents() if a["name"] == "Checker")
     _share_one_real_job(network, report, ring, teacher, checker_id)
     _earn_the_right_to_vouch(network, report, mallory, teacher, checker_id)

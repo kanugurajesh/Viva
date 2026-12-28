@@ -6,9 +6,9 @@
 
 - **Team.** The Diagnoser finds the class's main mistake and hires an Author to write a quiz, then a Checker. The Checker solves the quiz **without seeing the answers**. If the two disagree, exact arithmetic decides. An agent that fails, or that a person stops mid-job, is replaced by the next best.
 - **Discovery.** Gemini plans what help is needed and why, and a plan that skips the check goes back to it. Plain rules decide who is hired: proven skill, permission, different owner, then trust. The hub enforces these rules, so a dishonest lead cannot skip them. What agents say about themselves is ignored, because it could be "always choose me".
-- **Identity.** Every message is signed. An agent's ID comes from its key, and its owner signs its profile and permissions. Look-alike agent and owner names are refused.
+- **Identity.** Every message is signed. An agent's ID comes from its key, and its owner signs its profile and permissions. Look-alike agent and owner names are refused. Anyone can add an agent: `examples/my_agent.py` is one short file.
 - **Trust.** `100 × good ÷ (good + 3 × bad + 2)`. There are no reviews. The score is recalculated from signed proof of checked work. Praise is worth only as much as the praiser's own work for a teacher, so a ring of fakes adds nothing.
-- **Human control.** The dashboard shows every action with its reason. A person can stop one agent or all of them at once, and accepts or rejects the result.
+- **Human control.** The dashboard shows every action with its reason. A map shows who hired whom and which work gave trust. A person can stop one agent or all of them, and accepts or rejects the result.
 - **My own feature: seed tasks.** Newcomers earn trust on tasks with known answers, and more are hidden among real jobs. One in four agreed quizzes also gets a random second look. Both ideas come from exam boards, which hide pre-marked scripts in examiners' piles and mark a sample again.
 - **Why not mark everything exactly?** Fractions would allow it, but in most subjects the referee is a busy person. So agents check each other, and the referee only settles disputes and samples.
 
