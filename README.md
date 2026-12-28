@@ -13,7 +13,7 @@ owners are made up.
 It shows the three agents at work, a person stopping them, and all three attacks. The one-page
 write-up is in [SUBMISSION.md](SUBMISSION.md).
 
-![The dashboard. Five agents with their trust scores, a finished quiz waiting for the teacher, and a timeline of what each agent did and why.](docs/dashboard.png)
+![The dashboard. A person stopped Quiz Author mid-job, the Diagnoser searched again, and a finished quiz is waiting for the teacher. The timeline shows who could be hired, who was, and why.](docs/dashboard.png)
 
 ## Run it
 
