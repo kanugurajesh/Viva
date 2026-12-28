@@ -4,13 +4,13 @@ import { get, post } from "./api.js";
 import { h, mark, svg } from "./dom.js";
 
 const SKILLS = {
-  diagnose_class: "Finding mistakes",
-  write_quiz: "Writing quizzes",
-  check_quiz: "Checking quizzes",
+  diagnose_class: "find mistakes",
+  write_quiz: "write quizzes",
+  check_quiz: "check quizzes",
 };
 const PERMISSIONS = {
   read_class_results: "read class results",
-  hire_agents: "hire agents",
+  hire_agents: "hire",
   do_jobs: "do jobs",
 };
 const CIRCLE = "M52 6 C30 -2 6 8 4 28 C2 48 24 56 42 54 C62 52 71 38 67 22 C63 8 46 2 30 5";
@@ -32,8 +32,8 @@ export function notebooks({ agents, hiring_line: line, network_stopped: allStopp
           "dl",
           {},
           row("Owner", agent.owner_name),
-          row("Good at", agent.skills.map((skill) => SKILLS[skill]).join(", ")),
-          row("Allowed to", agent.permissions.map((permission) => PERMISSIONS[permission]).join(", ")),
+          row("Can", agent.skills.map((skill) => SKILLS[skill]).join(", ")),
+          row("May", agent.permissions.map((permission) => PERMISSIONS[permission]).join(", ")),
         ),
         h("p", { class: "says" }, agent.description),
       ),
@@ -49,7 +49,7 @@ function standing(agent, line, allStopped) {
   if (agent.stopped) return "Stopped by a person";
   if (allStopped) return "Stopped with the whole network";
   if (agent.score >= line) return "Can be hired";
-  return agent.score === 0 ? "Not proven yet, so cannot be hired" : `Below ${line}, so cannot be hired`;
+  return agent.score === 0 ? "Not proven yet" : `Below ${line}, cannot be hired`;
 }
 
 function control(agent, act) {
